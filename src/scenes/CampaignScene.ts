@@ -326,16 +326,28 @@ export class CampaignScene extends Phaser.Scene {
       !cleared && stage.rewards.firstClearGem
         ? ` • First Clear: +${stage.rewards.firstClearGem} Gem`
         : '';
+    const dropCfg = this.gameData.dropConfig;
+    const gearRatePct = Math.round(
+      (stage.isBoss
+        ? dropCfg.bossStage.rareGearDropChance
+        : dropCfg.normalStage.gearDropChance) * 100,
+    );
+    const fragRatePct = Math.round(
+      (stage.isBoss
+        ? dropCfg.bossStage.fragmentDropChance
+        : dropCfg.normalStage.fragmentDropChance) * 100,
+    );
     const rewardTxt = this.add
       .text(
         GAME_WIDTH / 2,
         GAME_HEIGHT / 2 + 42,
-        `Hadiah: +${stage.rewards.gold} Gold • +${stage.rewards.expMaterial} EXP${gemNote}`,
+        `Hadiah: +${stage.rewards.gold} Gold • +${stage.rewards.expMaterial} EXP${gemNote}\nPeluang Drop: ${stage.isBoss ? 'Gear Langka' : 'Gear'} ${gearRatePct}% • Fragmen ${fragRatePct}%`,
         {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
+          fontSize: '13px',
           fontStyle: 'bold',
           color: '#ffd166',
+          align: 'center',
         },
       )
       .setOrigin(0.5);

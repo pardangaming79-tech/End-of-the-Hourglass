@@ -727,6 +727,14 @@ export class BattleScene extends Phaser.Scene {
       if (outcome.gemEarned > 0) {
         dropLines.push(`First Clear Boss: +${outcome.gemEarned} Gem`);
       }
+      if (outcome.droppedGear) {
+        dropLines.push(`Drop Gear: ${outcome.droppedGear.nama} (${outcome.droppedGear.rarity.toUpperCase()})`);
+      }
+      if (outcome.droppedFragment) {
+        dropLines.push(
+          `Drop Fragmen: ${outcome.droppedFragment.heroName} x${outcome.droppedFragment.amount}`,
+        );
+      }
       if (outcome.unlockedNextStage) {
         dropLines.push(`Stage ${outcome.unlockedNextStage.id} terbuka!`);
       }

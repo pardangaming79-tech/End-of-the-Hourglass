@@ -1,4 +1,4 @@
-import type { GameDataBundle, StageDef } from '../data/types';
+import type { DropGearDef, GameDataBundle, StageDef } from '../data/types';
 import type { SaveData } from '../save/saveManager';
 import type { BattleUnitInput } from './battleEngine';
 import { heroToBattleUnit } from './battleFactory';
@@ -52,17 +52,20 @@ export interface StageVictoryOutcome {
   goldEarned: number;
   expEarned: number;
   gemEarned: number;
+  droppedGear?: DropGearDef;
+  droppedFragment?: { heroId: string; heroName: string; amount: number };
   unlockedNextStage?: StageDef;
 }
 
 /**
- * Applies stage clear rewards (including first-clear Gem on boss stages)
- * and updates stageProgress in SaveData.
+ * Applies stage clear rewards (including first-clear Gem on boss stages,
+ * gear drops, and hero fragment drops) and updates stageProgress in SaveData.
  */
 export function applyStageVictoryRewards(
   save: SaveData,
   stage: StageDef,
   data: GameDataBundle,
+  rng: () => number = Math.random,
 ): StageVictoryOutcome {
   const clearedSet = new Set(save.stageProgress.clearedStageIds);
   const isFirstClear = !clearedSet.has(stage.id);
@@ -72,6 +75,67 @@ export function applyStageVictoryRewards(
   const expEarned = stage.rewards.expMaterial;
   const gemEarned =
     isFirstClear && stage.rewards.firstClearGem ? stage.rewards.firstClearGem : 0;
+
+  const dropCfg = data.dropConfig;
+  const gearChance = stage.isBoss
+    ? dropCfg.bossStage.rareGearDropChance
+    : dropCfg.normalStage.gearDropChance;
+  const gearPool = stage.isBoss
+    ? dropCfg.bossStage.rareGearPool
+    : dropCfg.normalStage.gearPool;
+  const fragChance = stage.isBoss
+    ? dropCfg.bossStage.fragmentDropChance
+    : dropCfg.normalStage.fragmentDropChance;
+  const fragAmount = stage.isBoss
+    ? dropCfg.bossStage.fragmentAmount
+    : dropCfg.normalStage.fragmentAmount;
+
+  let droppedGear: DropGearDef | undefined;
+  const nextGears = (save.gears ?? []).map((g) => ({ ...g }));
+  if (rng() < gearChance && gearPool.length > 0) {
+    const gIdx = Math.min(gearPool.length - 1, Math.floor(rng() * gearPool.length));
+    droppedGear = gearPool[gIdx];
+    const existingGear = nextGears.find((g) => g.id === droppedGear!.id);
+    if (existingGear) {
+      existingGear.count += 1;
+    } else {
+      nextGears.push({
+        id: droppedGear.id,
+        nama: droppedGear.nama,
+        rarity: droppedGear.rarity,
+        count: 1,
+      });
+    }
+  }
+
+  let droppedFragment:
+    | { heroId: string; heroName: string; amount: number }
+    | undefined;
+  const nextHeroes = save.heroes.map((h) => ({ ...h }));
+  if (rng() < fragChance && stage.enemies.length > 0) {
+    const eIdx = Math.min(
+      stage.enemies.length - 1,
+      Math.floor(rng() * stage.enemies.length),
+    );
+    const targetHeroId = stage.enemies[eIdx].heroId;
+    const heroDef = data.heroes.heroes.find((h) => h.id === targetHeroId);
+    const existingHero = nextHeroes.find((h) => h.heroId === targetHeroId);
+    if (existingHero) {
+      existingHero.fragments += fragAmount;
+    } else {
+      nextHeroes.push({
+        heroId: targetHeroId,
+        level: 1,
+        skillLevel: 1,
+        fragments: fragAmount,
+      });
+    }
+    droppedFragment = {
+      heroId: targetHeroId,
+      heroName: heroDef?.nama ?? targetHeroId,
+      amount: fragAmount,
+    };
+  }
 
   const all = getAllStagesInOrder(data);
   const orderedCleared = all
@@ -90,6 +154,8 @@ export function applyStageVictoryRewards(
       expMaterial: save.currencies.expMaterial + expEarned,
       gem: save.currencies.gem + gemEarned,
     },
+    heroes: nextHeroes,
+    gears: nextGears,
     stageProgress: {
       highestClearedStageId,
       clearedStageIds: orderedCleared,
@@ -102,6 +168,8 @@ export function applyStageVictoryRewards(
     goldEarned,
     expEarned,
     gemEarned,
+    droppedGear,
+    droppedFragment,
     unlockedNextStage: isFirstClear ? nextStage : undefined,
   };
 }

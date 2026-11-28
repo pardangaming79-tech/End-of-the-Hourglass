@@ -1,0 +1,126 @@
+{
+  "dailyItemCount": 6,
+  "maxManualRefreshPerDay": 3,
+  "manualRefreshGemCost": 50,
+  "dailyFreePool": [
+    {
+      "templateId": "daily_free_exp",
+      "nama": "Paket EXP Harian",
+      "rewardType": "expMaterial",
+      "amount": 150,
+      "currency": "free",
+      "price": 0
+    },
+    {
+      "templateId": "daily_free_gold",
+      "nama": "Kantung Gold Harian",
+      "rewardType": "gold",
+      "amount": 250,
+      "currency": "free",
+      "price": 0
+    }
+  ],
+  "dailyPaidPool": [
+    {
+      "templateId": "daily_exp_s",
+      "nama": "EXP Material (Kecil)",
+      "rewardType": "expMaterial",
+      "amount": 200,
+      "currency": "gold",
+      "price": 180
+    },
+    {
+      "templateId": "daily_exp_m",
+      "nama": "EXP Material (Sedang)",
+      "rewardType": "expMaterial",
+      "amount": 600,
+      "currency": "gem",
+      "price": 80
+    },
+    {
+      "templateId": "daily_gold_m",
+      "nama": "Kantung Gold (Sedang)",
+      "rewardType": "gold",
+      "amount": 800,
+      "currency": "gem",
+      "price": 60
+    },
+    {
+      "templateId": "daily_ticket_1",
+      "nama": "Gacha Ticket x1",
+      "rewardType": "gachaTicket",
+      "amount": 1,
+      "currency": "gem",
+      "price": 250
+    },
+    {
+      "templateId": "daily_ticket_gold",
+      "nama": "Gacha Ticket x1",
+      "rewardType": "gachaTicket",
+      "amount": 1,
+      "currency": "gold",
+      "price": 1200
+    },
+    {
+      "templateId": "daily_frag_ignis",
+      "nama": "Fragmen Kaelen x5",
+      "rewardType": "fragment",
+      "heroId": "ignis_warden",
+      "amount": 5,
+      "currency": "gold",
+      "price": 450
+    },
+    {
+      "templateId": "daily_frag_sylva",
+      "nama": "Fragmen Liora x5",
+      "rewardType": "fragment",
+      "heroId": "sylva_support",
+      "amount": 5,
+      "currency": "gold",
+      "price": 450
+    },
+    {
+      "templateId": "daily_frag_ember",
+      "nama": "Fragmen Pyra x5",
+      "rewardType": "fragment",
+      "heroId": "ember_deadeye",
+      "amount": 5,
+      "currency": "gem",
+      "price": 120
+    }
+  ],
+  "regularItems": [
+    {
+      "templateId": "reg_exp_pack",
+      "nama": "Paket EXP Reguler",
+      "rewardType": "expMaterial",
+      "amount": 500,
+      "currency": "gold",
+      "price": 450
+    },
+    {
+      "templateId": "reg_gold_pack",
+      "nama": "Peti Gold",
+      "rewardType": "gold",
+      "amount": 1000,
+      "currency": "gem",
+      "price": 100
+    },
+    {
+      "templateId": "reg_ticket_single",
+      "nama": "Gacha Ticket x1",
+      "rewardType": "gachaTicket",
+      "amount": 1,
+      "currency": "gem",
+      "price": 300
+    },
+    {
+      "templateId": "reg_ticket_bundle",
+      "nama": "Gacha Ticket x5",
+      "rewardType": "gachaTicket",
+      "amount": 5,
+      "currency": "gem",
+      "price": 1400
+    }
+  ]
+}

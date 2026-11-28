@@ -1,0 +1,20 @@
+{
+  "normalStage": {
+    "gearDropChance": 0.2,
+    "fragmentDropChance": 0.25,
+    "fragmentAmount": 2,
+    "gearPool": [
+      { "id": "gear_iron_blade", "nama": "Pedang Besi", "rarity": "common" },
+      { "id": "gear_traveler_cloak", "nama": "Jubah Pengembara", "rarity": "uncommon" }
+    ]
+  },
+  "bossStage": {
+    "rareGearDropChance": 0.45,
+    "fragmentDropChance": 0.5,
+    "fragmentAmount": 5,
+    "rareGearPool": [
+      { "id": "gear_chrono_ring", "nama": "Cincin Kronos", "rarity": "rare" },
+      { "id": "gear_hourglass_crest", "nama": "Lambang Jam Pasir", "rarity": "epic" }
+    ]
+  }
+}

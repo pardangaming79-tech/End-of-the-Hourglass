@@ -202,6 +202,49 @@ export interface GachaConfigData {
   pools: GachaPoolDef[];
 }
 
+export type ShopRewardType = 'gold' | 'expMaterial' | 'gachaTicket' | 'fragment';
+export type ShopCurrencyType = 'gold' | 'gem' | 'free';
+
+export interface ShopItemTemplate {
+  templateId: string;
+  nama: string;
+  rewardType: ShopRewardType;
+  heroId?: string;
+  amount: number;
+  currency: ShopCurrencyType;
+  price: number;
+}
+
+export interface ShopConfigData {
+  dailyItemCount: number;
+  maxManualRefreshPerDay: number;
+  manualRefreshGemCost: number;
+  dailyFreePool: ShopItemTemplate[];
+  dailyPaidPool: ShopItemTemplate[];
+  regularItems: ShopItemTemplate[];
+}
+
+export interface DropGearDef {
+  id: string;
+  nama: string;
+  rarity: RarityId;
+}
+
+export interface DropConfigData {
+  normalStage: {
+    gearDropChance: number;
+    fragmentDropChance: number;
+    fragmentAmount: number;
+    gearPool: DropGearDef[];
+  };
+  bossStage: {
+    rareGearDropChance: number;
+    fragmentDropChance: number;
+    fragmentAmount: number;
+    rareGearPool: DropGearDef[];
+  };
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -212,4 +255,6 @@ export interface GameDataBundle {
   battleRules: BattleRulesData;
   powerConfig: PowerConfigData;
   gachaConfig: GachaConfigData;
+  shopConfig: ShopConfigData;
+  dropConfig: DropConfigData;
 }

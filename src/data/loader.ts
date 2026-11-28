@@ -1,15 +1,18 @@
 import battleRulesJson from './battleRules.json';
 import combosJson from './combos.json';
+import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
 import gachaConfigJson from './gachaConfig.json';
 import heroesJson from './heroes.json';
 import powerConfigJson from './powerConfig.json';
 import rarityJson from './rarity.json';
 import rolesJson from './roles.json';
+import shopConfigJson from './shopConfig.json';
 import stagesJson from './stages.json';
 import type {
   BattleRulesData,
   CombosData,
+  DropConfigData,
   ElementId,
   ElementsData,
   GachaConfigData,
@@ -20,6 +23,7 @@ import type {
   RarityId,
   RoleId,
   RolesData,
+  ShopConfigData,
   StagesData,
 } from './types';
 
@@ -200,6 +204,37 @@ function validateGachaConfig(data: GachaConfigData, rarityIds: Set<RarityId>): v
   }
 }
 
+function validateShopConfig(data: ShopConfigData): void {
+  assert(
+    data.dailyItemCount >= 6 && data.dailyItemCount <= 8,
+    `shopConfig.dailyItemCount must be 6..8, got ${data.dailyItemCount}`,
+  );
+  assert(
+    data.maxManualRefreshPerDay === 3,
+    'shopConfig.maxManualRefreshPerDay must be 3',
+  );
+  assert(data.manualRefreshGemCost > 0, 'shopConfig.manualRefreshGemCost must be > 0');
+  assert(data.dailyFreePool.length > 0, 'shopConfig.dailyFreePool must not be empty');
+  assert(
+    data.dailyPaidPool.length >= data.dailyItemCount - 1,
+    'shopConfig.dailyPaidPool must have enough items',
+  );
+  assert(data.regularItems.length > 0, 'shopConfig.regularItems must not be empty');
+}
+
+function validateDropConfig(data: DropConfigData): void {
+  assert(
+    data.normalStage.gearDropChance >= 0 && data.normalStage.gearDropChance <= 1,
+    'dropConfig.normalStage.gearDropChance out of range',
+  );
+  assert(
+    data.bossStage.rareGearDropChance >= 0 && data.bossStage.rareGearDropChance <= 1,
+    'dropConfig.bossStage.rareGearDropChance out of range',
+  );
+  assert(data.normalStage.gearPool.length > 0, 'normalStage.gearPool must not be empty');
+  assert(data.bossStage.rareGearPool.length > 0, 'bossStage.rareGearPool must not be empty');
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -220,6 +255,8 @@ export function loadGameData(): GameDataBundle {
   const battleRules = battleRulesJson as BattleRulesData;
   const powerConfig = powerConfigJson as PowerConfigData;
   const gachaConfig = gachaConfigJson as GachaConfigData;
+  const shopConfig = shopConfigJson as ShopConfigData;
+  const dropConfig = dropConfigJson as DropConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -230,6 +267,8 @@ export function loadGameData(): GameDataBundle {
   validateBattleRules(battleRules);
   validatePowerConfig(powerConfig);
   validateGachaConfig(gachaConfig, rarityIds);
+  validateShopConfig(shopConfig);
+  validateDropConfig(dropConfig);
 
   cachedBundle = {
     elements,
@@ -241,6 +280,8 @@ export function loadGameData(): GameDataBundle {
     battleRules,
     powerConfig,
     gachaConfig,
+    shopConfig,
+    dropConfig,
   };
   return cachedBundle;
 }

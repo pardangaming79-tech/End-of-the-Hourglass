@@ -4,6 +4,7 @@ import {
   calculateTeamPower,
   getRequiredExpForLevel,
 } from '../core/powerCalculator';
+import { hasUnclaimedDailyShopFreeItem } from '../core/shopSystem';
 import { loadGameData } from '../data/loader';
 import type { GameDataBundle } from '../data/types';
 import {
@@ -209,9 +210,16 @@ export class LobbyScene extends Phaser.Scene {
       this.showToast('Ada misi harian yang siap diklaim!');
     });
 
-    this.createSideButton(x, 260, 'Toko Harian', undefined, true, () => {
-      this.scene.start(SceneKey.Shop);
-    });
+    this.createSideButton(
+      x,
+      260,
+      'Toko Harian',
+      undefined,
+      hasUnclaimedDailyShopFreeItem(this.saveData, this.gameData),
+      () => {
+        this.scene.start(SceneKey.Shop);
+      },
+    );
 
     this.createSideButton(x, 352, 'Tas', undefined, true, () => {
       this.showToast('Tas berisi material upgrade & gear.');

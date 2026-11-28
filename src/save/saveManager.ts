@@ -31,6 +31,32 @@ export interface GachaPitySave {
   pullsSinceLegend: number;
 }
 
+export interface DailyShopItemSave {
+  slotIndex: number;
+  templateId: string;
+  nama: string;
+  rewardType: 'gold' | 'expMaterial' | 'gachaTicket' | 'fragment';
+  heroId?: string;
+  amount: number;
+  currency: 'gold' | 'gem' | 'free';
+  price: number;
+  purchased: boolean;
+}
+
+export interface DailyShopSave {
+  lastResetDate: string;
+  freeClaimedDate: string | null;
+  manualRefreshCount: number;
+  items: DailyShopItemSave[];
+}
+
+export interface GearInventorySave {
+  id: string;
+  nama: string;
+  rarity: string;
+  count: number;
+}
+
 export interface SaveData {
   version: number;
   playerLevel: number;
@@ -40,6 +66,8 @@ export interface SaveData {
   formation: FormationSlotSave[];
   stageProgress: StageProgressSave;
   gachaPity?: GachaPitySave;
+  dailyShop?: DailyShopSave;
+  gears?: GearInventorySave[];
   lastOnlineAt: number;
   updatedAt: number;
 }
