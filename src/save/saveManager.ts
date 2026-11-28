@@ -57,6 +57,12 @@ export interface GearInventorySave {
   count: number;
 }
 
+export interface AfkChestSave {
+  lastClaimedAt: number;
+  quickBattleDate: string;
+  quickBattleCount: number;
+}
+
 export interface SaveData {
   version: number;
   playerLevel: number;
@@ -68,6 +74,7 @@ export interface SaveData {
   gachaPity?: GachaPitySave;
   dailyShop?: DailyShopSave;
   gears?: GearInventorySave[];
+  afkChest?: AfkChestSave;
   lastOnlineAt: number;
   updatedAt: number;
 }

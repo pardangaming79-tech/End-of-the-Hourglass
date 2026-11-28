@@ -1,0 +1,11 @@
+{
+  "maxAccumulationHours": 12,
+  "minClaimSeconds": 60,
+  "baseGoldPerHour": 120,
+  "goldPerHourPerStage": 35,
+  "baseExpPerHour": 80,
+  "expPerHourPerStage": 25,
+  "quickBattleHours": 2,
+  "maxQuickBattlePerDay": 3,
+  "quickBattleGemCost": 0
+}

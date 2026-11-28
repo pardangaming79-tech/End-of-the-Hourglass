@@ -245,6 +245,18 @@ export interface DropConfigData {
   };
 }
 
+export interface AfkConfigData {
+  maxAccumulationHours: number;
+  minClaimSeconds: number;
+  baseGoldPerHour: number;
+  goldPerHourPerStage: number;
+  baseExpPerHour: number;
+  expPerHourPerStage: number;
+  quickBattleHours: number;
+  maxQuickBattlePerDay: number;
+  quickBattleGemCost: number;
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -257,4 +269,5 @@ export interface GameDataBundle {
   gachaConfig: GachaConfigData;
   shopConfig: ShopConfigData;
   dropConfig: DropConfigData;
+  afkConfig: AfkConfigData;
 }

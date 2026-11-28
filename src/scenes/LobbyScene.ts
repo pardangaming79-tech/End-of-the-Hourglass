@@ -1,4 +1,12 @@
 import Phaser from 'phaser';
+import {
+  calculateAfkPreview,
+  claimAfkChest,
+  claimQuickBattle,
+  formatAfkDuration,
+  getQuickBattleRemaining,
+  hasUnclaimedAfkRewards,
+} from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey, type SceneKeyType } from '../core/constants';
 import {
   calculateTeamPower,
@@ -198,9 +206,16 @@ export class LobbyScene extends Phaser.Scene {
       this.showToast('Event Waktu Retak sedang berlangsung!');
     });
 
-    this.createSideButton(76, 272, 'AFK Chest', '+120%', true, () => {
-      this.showToast('AFK Chest siap diklaim (fitur Idle AFK segera hadir).');
-    });
+    this.createSideButton(
+      76,
+      272,
+      'AFK Chest',
+      '+120%',
+      hasUnclaimedAfkRewards(this.saveData, this.gameData),
+      () => {
+        this.openAfkChestModal();
+      },
+    );
   }
 
   private renderRightSideButtons(): void {
@@ -321,6 +336,163 @@ export class LobbyScene extends Phaser.Scene {
         }
       });
     });
+  }
+
+  private openAfkChestModal(): void {
+    if (this.modalContainer) {
+      this.modalContainer.destroy();
+    }
+
+    const container = this.add.container(0, 0).setDepth(100);
+    this.modalContainer = container;
+
+    const preview = calculateAfkPreview(this.saveData, this.gameData);
+    const qbRemaining = getQuickBattleRemaining(this.saveData, this.gameData);
+    const maxQb = this.gameData.afkConfig.maxQuickBattlePerDay;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.76)
+      .setInteractive();
+    const panel = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 560, 350, 0x162038)
+      .setStrokeStyle(2.5, 0xffd166);
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 138, 'AFK Chest', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    const rateTxt = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 96,
+        `Stage Tertinggi: ${preview.rates.highestStageLabel}  •  Rate: ${preview.rates.goldPerHour} Gold/jam & ${preview.rates.expPerHour} EXP/jam`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          color: '#8ecae6',
+          align: 'center',
+        },
+      )
+      .setOrigin(0.5);
+
+    const durTxt = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 52,
+        `Durasi Terkumpul: ${formatAfkDuration(preview.clampedSeconds)} / ${this.gameData.afkConfig.maxAccumulationHours}j 00m${preview.isCapped ? ' (MAKS)' : ''}`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+        },
+      )
+      .setOrigin(0.5);
+
+    const rewardTxt = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 10,
+        `Hasil: +${preview.goldEarned.toLocaleString('id-ID')} Gold   •   +${preview.expEarned.toLocaleString('id-ID')} EXP Material`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '17px',
+          fontStyle: 'bold',
+          color: '#06d6a0',
+        },
+      )
+      .setOrigin(0.5);
+
+    const makeBtn = (
+      x: number,
+      y: number,
+      w: number,
+      label: string,
+      color: number,
+      cb: () => void,
+    ) => {
+      const b = this.add
+        .rectangle(x, y, w, 46, color)
+        .setStrokeStyle(1.5, 0x94a3b8)
+        .setInteractive({ useHandCursor: true });
+      const t = this.add
+        .text(x, y, label, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5);
+      b.on('pointerdown', cb);
+      return [b, t];
+    };
+
+    const claimObjs = makeBtn(
+      GAME_WIDTH / 2 - 125,
+      GAME_HEIGHT / 2 + 64,
+      220,
+      'Klaim AFK Chest',
+      0x059669,
+      () => {
+        const res = claimAfkChest(this.saveData, this.gameData);
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        container.destroy();
+        this.modalContainer = undefined;
+        this.scene.restart();
+      },
+    );
+
+    const qbObjs = makeBtn(
+      GAME_WIDTH / 2 + 125,
+      GAME_HEIGHT / 2 + 64,
+      230,
+      `Quick Battle (${this.gameData.afkConfig.quickBattleHours}j) • ${qbRemaining}/${maxQb}`,
+      qbRemaining > 0 ? 0x2563eb : 0x334155,
+      () => {
+        const res = claimQuickBattle(this.saveData, this.gameData);
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        container.destroy();
+        this.modalContainer = undefined;
+        this.scene.restart();
+      },
+    );
+
+    const closeObjs = makeBtn(
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 128,
+      160,
+      'Tutup',
+      0x334155,
+      () => {
+        container.destroy();
+        this.modalContainer = undefined;
+      },
+    );
+
+    container.add([
+      backdrop,
+      panel,
+      title,
+      rateTxt,
+      durTxt,
+      rewardTxt,
+      ...claimObjs,
+      ...qbObjs,
+      ...closeObjs,
+    ]);
   }
 
   private openSettingsModal(): void {

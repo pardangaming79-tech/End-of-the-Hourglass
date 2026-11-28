@@ -1,3 +1,4 @@
+import afkConfigJson from './afkConfig.json';
 import battleRulesJson from './battleRules.json';
 import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
@@ -10,6 +11,7 @@ import rolesJson from './roles.json';
 import shopConfigJson from './shopConfig.json';
 import stagesJson from './stages.json';
 import type {
+  AfkConfigData,
   BattleRulesData,
   CombosData,
   DropConfigData,
@@ -235,6 +237,15 @@ function validateDropConfig(data: DropConfigData): void {
   assert(data.bossStage.rareGearPool.length > 0, 'bossStage.rareGearPool must not be empty');
 }
 
+function validateAfkConfig(data: AfkConfigData): void {
+  assert(data.maxAccumulationHours === 12, 'afkConfig.maxAccumulationHours must be 12');
+  assert(data.minClaimSeconds > 0, 'afkConfig.minClaimSeconds must be > 0');
+  assert(data.baseGoldPerHour > 0, 'afkConfig.baseGoldPerHour must be > 0');
+  assert(data.baseExpPerHour > 0, 'afkConfig.baseExpPerHour must be > 0');
+  assert(data.quickBattleHours === 2, 'afkConfig.quickBattleHours must be 2');
+  assert(data.maxQuickBattlePerDay > 0, 'afkConfig.maxQuickBattlePerDay must be > 0');
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -257,6 +268,7 @@ export function loadGameData(): GameDataBundle {
   const gachaConfig = gachaConfigJson as GachaConfigData;
   const shopConfig = shopConfigJson as ShopConfigData;
   const dropConfig = dropConfigJson as DropConfigData;
+  const afkConfig = afkConfigJson as AfkConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -269,6 +281,7 @@ export function loadGameData(): GameDataBundle {
   validateGachaConfig(gachaConfig, rarityIds);
   validateShopConfig(shopConfig);
   validateDropConfig(dropConfig);
+  validateAfkConfig(afkConfig);
 
   cachedBundle = {
     elements,
@@ -282,6 +295,7 @@ export function loadGameData(): GameDataBundle {
     gachaConfig,
     shopConfig,
     dropConfig,
+    afkConfig,
   };
   return cachedBundle;
 }
