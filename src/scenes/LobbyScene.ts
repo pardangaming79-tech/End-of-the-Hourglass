@@ -313,25 +313,6 @@ export class LobbyScene extends Phaser.Scene {
         }
       });
     });
-
-    // Quick Battle button above bottom bar on right for fast prototype access
-    const battleBtn = this.add
-      .rectangle(GAME_WIDTH - 108, GAME_HEIGHT - 134, 168, 48, 0xc92a2a)
-      .setStrokeStyle(2, 0xffd166)
-      .setInteractive({ useHandCursor: true });
-
-    this.add
-      .text(GAME_WIDTH - 108, GAME_HEIGHT - 134, '⚔ Battle Demo', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    battleBtn.on('pointerdown', () => {
-      this.scene.start(SceneKey.Battle);
-    });
   }
 
   private openSettingsModal(): void {

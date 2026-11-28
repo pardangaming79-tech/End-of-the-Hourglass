@@ -6,10 +6,19 @@ import {
   type BattleUnitState,
 } from '../core/battleEngine';
 import { createSampleBattleTeams } from '../core/battleFactory';
+import {
+  applyStageVictoryRewards,
+  buildEnemyTeamFromStage,
+  buildPlayerTeamFromSave,
+  findStageById,
+  type StageVictoryOutcome,
+} from '../core/campaignProgress';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { getElementRelation } from '../core/elementSystem';
+import { calculateTeamPower } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
-import type { ElementId, GameDataBundle } from '../data/types';
+import type { ElementId, GameDataBundle, StageDef } from '../data/types';
+import { loadSave, saveProgress, type SaveData } from '../save/saveManager';
 
 interface UnitVisual {
   container: Phaser.GameObjects.Container;
@@ -31,10 +40,18 @@ interface PortraitVisual {
   blinkTween?: Phaser.Tweens.Tween;
 }
 
+export interface BattleSceneInitData {
+  stageId?: string;
+}
+
 const SPEED_OPTIONS = [1, 2, 3] as const;
 
 export class BattleScene extends Phaser.Scene {
   private dataBundle!: GameDataBundle;
+  private saveData!: SaveData;
+  private activeStage?: StageDef;
+  private requestedStageId?: string;
+
   private engine!: BattleEngine;
   private unitVisuals = new Map<string, UnitVisual>();
   private portraitVisuals = new Map<string, PortraitVisual>();
@@ -43,6 +60,7 @@ export class BattleScene extends Phaser.Scene {
   private speedIndex = 0;
   private isPaused = false;
   private endOverlayShown = false;
+  private endModalContainer?: Phaser.GameObjects.Container;
 
   private autoUltBtnBg!: Phaser.GameObjects.Rectangle;
   private autoUltBtnText!: Phaser.GameObjects.Text;
@@ -53,20 +71,47 @@ export class BattleScene extends Phaser.Scene {
     super(SceneKey.Battle);
   }
 
+  init(data?: BattleSceneInitData): void {
+    this.requestedStageId = data?.stageId;
+  }
+
   create(): void {
     this.unitVisuals.clear();
     this.portraitVisuals.clear();
     this.speedIndex = 0;
     this.isPaused = false;
     this.endOverlayShown = false;
+    this.endModalContainer = undefined;
 
     this.dataBundle = loadGameData();
+    this.saveData = loadSave();
+
     this.elementColorMap.clear();
     for (const el of this.dataBundle.elements.elements) {
-      this.elementColorMap.set(el.id, Phaser.Display.Color.HexStringToColor(el.color).color);
+      this.elementColorMap.set(
+        el.id,
+        Phaser.Display.Color.HexStringToColor(el.color).color,
+      );
     }
 
-    const { playerTeam, enemyTeam, stageName } = createSampleBattleTeams(this.dataBundle);
+    const stageId = this.requestedStageId ?? '1-1';
+    this.activeStage = findStageById(stageId, this.dataBundle);
+
+    let playerTeam = buildPlayerTeamFromSave(this.saveData, this.dataBundle);
+    let enemyTeam = this.activeStage
+      ? buildEnemyTeamFromStage(this.activeStage, this.dataBundle)
+      : [];
+    let stageName = this.activeStage
+      ? `${this.activeStage.id} • ${this.activeStage.nama}`
+      : 'Battle';
+
+    if (playerTeam.length === 0 || enemyTeam.length === 0) {
+      const sample = createSampleBattleTeams(this.dataBundle);
+      playerTeam = sample.playerTeam;
+      enemyTeam = sample.enemyTeam;
+      stageName = sample.stageName;
+    }
+
     this.engine = new BattleEngine({
       playerTeam,
       enemyTeam,
@@ -139,8 +184,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private renderTopControls(): void {
-    this.createControlButton(76, 30, 112, 36, '← Lobby', 0x253252, () => {
-      this.scene.start(SceneKey.Lobby);
+    this.createControlButton(76, 30, 122, 36, '← Campaign', 0x253252, () => {
+      this.scene.start(SceneKey.Campaign);
     });
 
     const autoBtn = this.createControlButton(
@@ -583,45 +628,278 @@ export class BattleScene extends Phaser.Scene {
     }
     this.endOverlayShown = true;
 
-    const isVictory = status === 'victory';
-    this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.72);
+    if (status === 'victory') {
+      let outcome: StageVictoryOutcome | undefined;
+      if (this.activeStage) {
+        outcome = applyStageVictoryRewards(
+          this.saveData,
+          this.activeStage,
+          this.dataBundle,
+        );
+        this.saveData = saveProgress(outcome.save);
+      }
 
-    this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 420, 220, 0x162038)
-      .setStrokeStyle(2.5, isVictory ? 0x06d6a0 : 0xef476f);
+      if (this.activeStage?.isBoss) {
+        this.showBossPostBattleDialogue(this.activeStage, outcome);
+      } else {
+        this.showVictoryOverlay(outcome);
+      }
+    } else {
+      this.showDefeatOverlay();
+    }
+  }
 
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 58, isVictory ? 'VICTORY!' : 'DEFEAT', {
+  private showBossPostBattleDialogue(
+    stage: StageDef,
+    outcome: StageVictoryOutcome | undefined,
+  ): void {
+    this.clearEndModal();
+    const container = this.add.container(0, 0).setDepth(120);
+    this.endModalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.8)
+      .setInteractive();
+    const box = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 40, 740, 230, 0x162038)
+      .setStrokeStyle(2.5, 0x06d6a0);
+
+    const speaker = this.add
+      .text(GAME_WIDTH / 2 - 330, GAME_HEIGHT / 2 - 42, `${stage.nama} [DRAFT]`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#06d6a0',
+      })
+      .setOrigin(0, 0.5);
+
+    const line = this.add
+      .text(
+        GAME_WIDTH / 2 - 330,
+        GAME_HEIGHT / 2 + 12,
+        '"Mustahil... jam pasir waktu kembali berputar. Teruskan perjalanan kalian menuju inti menara!"',
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '16px',
+          color: '#f8fafc',
+          wordWrap: { width: 660 },
+        },
+      )
+      .setOrigin(0, 0.5);
+
+    const btn = this.createControlButton(
+      GAME_WIDTH / 2 + 230,
+      GAME_HEIGHT / 2 + 106,
+      190,
+      42,
+      'Lihat Hadiah →',
+      0x059669,
+      () => this.showVictoryOverlay(outcome),
+    );
+
+    container.add([backdrop, box, speaker, line, btn.bg, btn.label]);
+  }
+
+  private showVictoryOverlay(outcome: StageVictoryOutcome | undefined): void {
+    this.clearEndModal();
+    const container = this.add.container(0, 0).setDepth(120);
+    this.endModalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.76)
+      .setInteractive();
+    const panel = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 520, 280, 0x162038)
+      .setStrokeStyle(2.5, 0x06d6a0);
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 96, 'VICTORY!', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '38px',
         fontStyle: 'bold',
-        color: isVictory ? '#06d6a0' : '#ef476f',
+        color: '#06d6a0',
       })
       .setOrigin(0.5);
 
-    this.add
+    const dropLines: string[] = [];
+    if (outcome) {
+      dropLines.push(`+${outcome.goldEarned} Gold   •   +${outcome.expEarned} EXP Material`);
+      if (outcome.gemEarned > 0) {
+        dropLines.push(`First Clear Boss: +${outcome.gemEarned} Gem`);
+      }
+      if (outcome.unlockedNextStage) {
+        dropLines.push(`Stage ${outcome.unlockedNextStage.id} terbuka!`);
+      }
+    }
+
+    const dropTxt = this.add
       .text(
         GAME_WIDTH / 2,
-        GAME_HEIGHT / 2 - 14,
-        isVictory
-          ? 'Tim berhasil menaklukkan stage ini!'
-          : 'Coba upgrade Power, ubah formasi, atau atur timing Ult.',
+        GAME_HEIGHT / 2 - 18,
+        dropLines.join('\n') || 'Stage berhasil diselesaikan!',
         {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
-          color: '#cbd5e1',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
           align: 'center',
-          wordWrap: { width: 360 },
         },
       )
       .setOrigin(0.5);
 
-    this.createControlButton(GAME_WIDTH / 2 - 86, GAME_HEIGHT / 2 + 54, 148, 42, 'Ulangi', 0x2b6cb0, () => {
-      this.scene.restart();
-    });
-    this.createControlButton(GAME_WIDTH / 2 + 86, GAME_HEIGHT / 2 + 54, 148, 42, 'Ke Lobby', 0x253252, () => {
-      this.scene.start(SceneKey.Lobby);
-    });
+    const nextStageId = outcome?.unlockedNextStage?.id;
+    const nextBtn = this.createControlButton(
+      GAME_WIDTH / 2 - 155,
+      GAME_HEIGHT / 2 + 86,
+      138,
+      44,
+      'Lanjut',
+      0x059669,
+      () => {
+        if (nextStageId) {
+          this.scene.restart({ stageId: nextStageId });
+        } else {
+          this.scene.start(SceneKey.Campaign);
+        }
+      },
+    );
+
+    const retryBtn = this.createControlButton(
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 86,
+      138,
+      44,
+      'Ulangi',
+      0x2b6cb0,
+      () => {
+        this.scene.restart({ stageId: this.activeStage?.id });
+      },
+    );
+
+    const lobbyBtn = this.createControlButton(
+      GAME_WIDTH / 2 + 155,
+      GAME_HEIGHT / 2 + 86,
+      138,
+      44,
+      'Lobby',
+      0x253252,
+      () => {
+        this.scene.start(SceneKey.Lobby);
+      },
+    );
+
+    container.add([
+      backdrop,
+      panel,
+      title,
+      dropTxt,
+      nextBtn.bg,
+      nextBtn.label,
+      retryBtn.bg,
+      retryBtn.label,
+      lobbyBtn.bg,
+      lobbyBtn.label,
+    ]);
+  }
+
+  private showDefeatOverlay(): void {
+    this.clearEndModal();
+    const container = this.add.container(0, 0).setDepth(120);
+    this.endModalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.76)
+      .setInteractive();
+    const panel = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 540, 290, 0x162038)
+      .setStrokeStyle(2.5, 0xef476f);
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 104, 'DEFEAT', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '36px',
+        fontStyle: 'bold',
+        color: '#ef476f',
+      })
+      .setOrigin(0.5);
+
+    const teamPower = calculateTeamPower(this.saveData, this.dataBundle);
+    const recPower = this.activeStage?.recommendedPower ?? 0;
+    const tips: string[] = [];
+    if (recPower > 0 && teamPower < recPower) {
+      tips.push(
+        `• Power tim (${teamPower.toLocaleString('id-ID')}) di bawah rekomendasi (${recPower.toLocaleString('id-ID')}) — upgrade level di Hero.`,
+      );
+    } else {
+      tips.push('• Tingkatkan Power hero dengan upgrade level & skill.');
+    }
+    tips.push('• Ubah formasi tim atau manfaatkan counter & kombo elemen.');
+    tips.push('• Atur ulang timing Manual Ultimate di momen krusial.');
+
+    const adviceTxt = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 12, tips.join('\n'), {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '14px',
+        color: '#e2e8f0',
+        align: 'left',
+        wordWrap: { width: 480 },
+      })
+      .setOrigin(0.5);
+
+    const retryBtn = this.createControlButton(
+      GAME_WIDTH / 2 - 155,
+      GAME_HEIGHT / 2 + 94,
+      138,
+      44,
+      'Ulangi',
+      0x2b6cb0,
+      () => {
+        this.scene.restart({ stageId: this.activeStage?.id });
+      },
+    );
+
+    const heroBtn = this.createControlButton(
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 94,
+      138,
+      44,
+      'Ke Hero',
+      0x7c3aed,
+      () => {
+        this.scene.start(SceneKey.Hero);
+      },
+    );
+
+    const lobbyBtn = this.createControlButton(
+      GAME_WIDTH / 2 + 155,
+      GAME_HEIGHT / 2 + 94,
+      138,
+      44,
+      'Lobby',
+      0x253252,
+      () => {
+        this.scene.start(SceneKey.Lobby);
+      },
+    );
+
+    container.add([
+      backdrop,
+      panel,
+      title,
+      adviceTxt,
+      retryBtn.bg,
+      retryBtn.label,
+      heroBtn.bg,
+      heroBtn.label,
+      lobbyBtn.bg,
+      lobbyBtn.label,
+    ]);
+  }
+
+  private clearEndModal(): void {
+    if (this.endModalContainer) {
+      this.endModalContainer.destroy();
+      this.endModalContainer = undefined;
+    }
   }
 }

@@ -1,0 +1,138 @@
+import type { GameDataBundle, StageDef } from '../data/types';
+import type { SaveData } from '../save/saveManager';
+import type { BattleUnitInput } from './battleEngine';
+import { heroToBattleUnit } from './battleFactory';
+
+export function getAllStagesInOrder(data: GameDataBundle): StageDef[] {
+  return data.stages.chapters.flatMap((c) => c.stages);
+}
+
+export function findStageById(
+  stageId: string,
+  data: GameDataBundle,
+): StageDef | undefined {
+  for (const ch of data.stages.chapters) {
+    const found = ch.stages.find((s) => s.id === stageId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function getNextStage(
+  stageId: string,
+  data: GameDataBundle,
+): StageDef | undefined {
+  const all = getAllStagesInOrder(data);
+  const idx = all.findIndex((s) => s.id === stageId);
+  if (idx === -1 || idx + 1 >= all.length) {
+    return undefined;
+  }
+  return all[idx + 1];
+}
+
+export function isStageUnlocked(
+  stageId: string,
+  save: SaveData,
+  data: GameDataBundle,
+): boolean {
+  const all = getAllStagesInOrder(data);
+  const idx = all.findIndex((s) => s.id === stageId);
+  if (idx === -1) return false;
+  if (idx === 0) return true;
+
+  const cleared = new Set(save.stageProgress.clearedStageIds);
+  if (cleared.has(stageId)) return true;
+
+  const prevStage = all[idx - 1];
+  return cleared.has(prevStage.id);
+}
+
+export interface StageVictoryOutcome {
+  save: SaveData;
+  goldEarned: number;
+  expEarned: number;
+  gemEarned: number;
+  unlockedNextStage?: StageDef;
+}
+
+/**
+ * Applies stage clear rewards (including first-clear Gem on boss stages)
+ * and updates stageProgress in SaveData.
+ */
+export function applyStageVictoryRewards(
+  save: SaveData,
+  stage: StageDef,
+  data: GameDataBundle,
+): StageVictoryOutcome {
+  const clearedSet = new Set(save.stageProgress.clearedStageIds);
+  const isFirstClear = !clearedSet.has(stage.id);
+  clearedSet.add(stage.id);
+
+  const goldEarned = stage.rewards.gold;
+  const expEarned = stage.rewards.expMaterial;
+  const gemEarned =
+    isFirstClear && stage.rewards.firstClearGem ? stage.rewards.firstClearGem : 0;
+
+  const all = getAllStagesInOrder(data);
+  const orderedCleared = all
+    .filter((s) => clearedSet.has(s.id))
+    .map((s) => s.id);
+  const highestClearedStageId =
+    orderedCleared.length > 0
+      ? orderedCleared[orderedCleared.length - 1]
+      : save.stageProgress.highestClearedStageId;
+
+  const nextSave: SaveData = {
+    ...save,
+    currencies: {
+      ...save.currencies,
+      gold: save.currencies.gold + goldEarned,
+      expMaterial: save.currencies.expMaterial + expEarned,
+      gem: save.currencies.gem + gemEarned,
+    },
+    stageProgress: {
+      highestClearedStageId,
+      clearedStageIds: orderedCleared,
+    },
+  };
+
+  const nextStage = getNextStage(stage.id, data);
+  return {
+    save: nextSave,
+    goldEarned,
+    expEarned,
+    gemEarned,
+    unlockedNextStage: isFirstClear ? nextStage : undefined,
+  };
+}
+
+export function buildPlayerTeamFromSave(
+  save: SaveData,
+  data: GameDataBundle,
+): BattleUnitInput[] {
+  const heroMap = new Map(data.heroes.heroes.map((h) => [h.id, h]));
+  const ownedMap = new Map(save.heroes.map((h) => [h.heroId, h]));
+
+  return save.formation
+    .map((slotEntry, idx) => {
+      const def = heroMap.get(slotEntry.heroId);
+      const owned = ownedMap.get(slotEntry.heroId);
+      if (!def || !owned) return null;
+      return heroToBattleUnit(def, slotEntry.slot, owned.level, `p_${idx}`, data);
+    })
+    .filter((u): u is BattleUnitInput => u !== null);
+}
+
+export function buildEnemyTeamFromStage(
+  stage: StageDef,
+  data: GameDataBundle,
+): BattleUnitInput[] {
+  const heroMap = new Map(data.heroes.heroes.map((h) => [h.id, h]));
+  return stage.enemies
+    .map((enemy, idx) => {
+      const def = heroMap.get(enemy.heroId);
+      if (!def) return null;
+      return heroToBattleUnit(def, enemy.slot, enemy.level, `e_${idx}`, data);
+    })
+    .filter((u): u is BattleUnitInput => u !== null);
+}
