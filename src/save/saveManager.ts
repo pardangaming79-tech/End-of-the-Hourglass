@@ -26,6 +26,11 @@ export interface StageProgressSave {
   clearedStageIds: string[];
 }
 
+export interface GachaPitySave {
+  pullsSinceEpic: number;
+  pullsSinceLegend: number;
+}
+
 export interface SaveData {
   version: number;
   playerLevel: number;
@@ -34,6 +39,7 @@ export interface SaveData {
   heroes: OwnedHeroSave[];
   formation: FormationSlotSave[];
   stageProgress: StageProgressSave;
+  gachaPity?: GachaPitySave;
   lastOnlineAt: number;
   updatedAt: number;
 }
@@ -66,6 +72,10 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
     stageProgress: {
       highestClearedStageId: null,
       clearedStageIds: [],
+    },
+    gachaPity: {
+      pullsSinceEpic: 0,
+      pullsSinceLegend: 0,
     },
     lastOnlineAt: now,
     updatedAt: now,

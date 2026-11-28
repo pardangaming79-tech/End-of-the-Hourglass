@@ -1,0 +1,42 @@
+{
+  "ticketCostPerPull": 1,
+  "gemCostPerPull": 300,
+  "epicPityPulls": 10,
+  "legendPityPulls": 80,
+  "duplicateFragmentsByRarity": {
+    "common": 5,
+    "uncommon": 10,
+    "rare": 20,
+    "epic": 30,
+    "legend": 50
+  },
+  "pools": [
+    {
+      "id": "standard",
+      "nama": "Pool Standar",
+      "requiredClearedStageId": null,
+      "description": "Karakter dasar semua elemen.",
+      "rateOverrides": null
+    },
+    {
+      "id": "element",
+      "nama": "Pool Elemen",
+      "requiredClearedStageId": "1-10",
+      "description": "Fokus karakter sesuai elemen pilihan.",
+      "rateOverrides": null
+    },
+    {
+      "id": "legend",
+      "nama": "Pool Legenda",
+      "requiredClearedStageId": "3-10",
+      "description": "Peluang Legend & Epic lebih tinggi.",
+      "rateOverrides": {
+        "common": 30,
+        "uncommon": 30,
+        "rare": 22,
+        "epic": 12,
+        "legend": 6
+      }
+    }
+  ]
+}

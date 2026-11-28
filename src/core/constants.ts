@@ -8,6 +8,7 @@ export const SceneKey = {
   Campaign: 'Campaign',
   Hero: 'Hero',
   City: 'City',
+  Gacha: 'Gacha',
   Shop: 'Shop',
 } as const;
 

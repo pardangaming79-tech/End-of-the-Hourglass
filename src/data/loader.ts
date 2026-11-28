@@ -1,6 +1,7 @@
 import battleRulesJson from './battleRules.json';
 import combosJson from './combos.json';
 import elementsJson from './elements.json';
+import gachaConfigJson from './gachaConfig.json';
 import heroesJson from './heroes.json';
 import powerConfigJson from './powerConfig.json';
 import rarityJson from './rarity.json';
@@ -11,6 +12,7 @@ import type {
   CombosData,
   ElementId,
   ElementsData,
+  GachaConfigData,
   GameDataBundle,
   HeroesData,
   PowerConfigData,
@@ -175,6 +177,29 @@ function validatePowerConfig(data: PowerConfigData): void {
   assert(data.upgradeBaseExpCost >= 0, 'powerConfig.upgradeBaseExpCost must be >= 0');
 }
 
+function validateGachaConfig(data: GachaConfigData, rarityIds: Set<RarityId>): void {
+  assert(data.ticketCostPerPull > 0, 'gachaConfig.ticketCostPerPull must be > 0');
+  assert(data.gemCostPerPull > 0, 'gachaConfig.gemCostPerPull must be > 0');
+  assert(data.epicPityPulls === 10, 'gachaConfig.epicPityPulls must be 10');
+  assert(data.legendPityPulls === 80, 'gachaConfig.legendPityPulls must be 80');
+  assert(data.pools.length === 3, `Expected 3 gacha pools, got ${data.pools.length}`);
+
+  for (const rId of rarityIds) {
+    assert(
+      typeof data.duplicateFragmentsByRarity[rId] === 'number' &&
+        data.duplicateFragmentsByRarity[rId] > 0,
+      `Missing duplicateFragmentsByRarity for "${rId}"`,
+    );
+  }
+
+  for (const pool of data.pools) {
+    if (pool.rateOverrides) {
+      const sum = Object.values(pool.rateOverrides).reduce((a, b) => a + b, 0);
+      assert(sum === 100, `Pool "${pool.id}" rateOverrides must sum to 100, got ${sum}`);
+    }
+  }
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -194,6 +219,7 @@ export function loadGameData(): GameDataBundle {
   const stages = stagesJson as StagesData;
   const battleRules = battleRulesJson as BattleRulesData;
   const powerConfig = powerConfigJson as PowerConfigData;
+  const gachaConfig = gachaConfigJson as GachaConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -203,6 +229,7 @@ export function loadGameData(): GameDataBundle {
   validateStages(stages, heroIds);
   validateBattleRules(battleRules);
   validatePowerConfig(powerConfig);
+  validateGachaConfig(gachaConfig, rarityIds);
 
   cachedBundle = {
     elements,
@@ -213,6 +240,7 @@ export function loadGameData(): GameDataBundle {
     stages,
     battleRules,
     powerConfig,
+    gachaConfig,
   };
   return cachedBundle;
 }

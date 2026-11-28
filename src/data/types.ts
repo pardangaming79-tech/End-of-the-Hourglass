@@ -183,6 +183,25 @@ export interface PowerConfigData {
   upgradeExpCostPerLevel: number;
 }
 
+export type GachaPoolId = 'standard' | 'element' | 'legend';
+
+export interface GachaPoolDef {
+  id: GachaPoolId;
+  nama: string;
+  requiredClearedStageId: string | null;
+  description: string;
+  rateOverrides: Record<RarityId, number> | null;
+}
+
+export interface GachaConfigData {
+  ticketCostPerPull: number;
+  gemCostPerPull: number;
+  epicPityPulls: number;
+  legendPityPulls: number;
+  duplicateFragmentsByRarity: Record<RarityId, number>;
+  pools: GachaPoolDef[];
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -192,4 +211,5 @@ export interface GameDataBundle {
   stages: StagesData;
   battleRules: BattleRulesData;
   powerConfig: PowerConfigData;
+  gachaConfig: GachaConfigData;
 }
