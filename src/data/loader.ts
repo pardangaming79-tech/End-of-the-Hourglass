@@ -1,0 +1,184 @@
+import combosJson from './combos.json';
+import elementsJson from './elements.json';
+import heroesJson from './heroes.json';
+import rarityJson from './rarity.json';
+import rolesJson from './roles.json';
+import stagesJson from './stages.json';
+import type {
+  CombosData,
+  ElementId,
+  ElementsData,
+  GameDataBundle,
+  HeroesData,
+  RarityData,
+  RarityId,
+  RoleId,
+  RolesData,
+  StagesData,
+} from './types';
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) {
+    throw new Error(`[GameData Validation] ${message}`);
+  }
+}
+
+function validateElements(data: ElementsData): Set<ElementId> {
+  assert(data.elements.length === 7, `Expected 7 elements, got ${data.elements.length}`);
+  assert(data.advantageModifier === 0.25, 'advantageModifier must be 0.25');
+  assert(data.disadvantageModifier === -0.25, 'disadvantageModifier must be -0.25');
+
+  const ids = new Set(data.elements.map((e) => e.id));
+  assert(ids.size === 7, 'Duplicate element IDs found');
+
+  for (const el of data.elements) {
+    for (const target of el.counters) {
+      assert(ids.has(target), `Element "${el.id}" counters unknown element "${target}"`);
+    }
+    for (const source of el.counteredBy) {
+      assert(ids.has(source), `Element "${el.id}" counteredBy unknown element "${source}"`);
+    }
+  }
+  return ids;
+}
+
+function validateCombos(data: CombosData, elementIds: Set<ElementId>): void {
+  assert(data.maxActiveCombos === 3, 'maxActiveCombos must be 3');
+  assert(data.combos.length === 6, `Expected 6 combos, got ${data.combos.length}`);
+
+  const comboIds = new Set<string>();
+  for (const combo of data.combos) {
+    assert(!comboIds.has(combo.id), `Duplicate combo id "${combo.id}"`);
+    comboIds.add(combo.id);
+    assert(combo.batasStack >= 1, `Combo "${combo.id}" batasStack must be >= 1`);
+    assert(combo.bonus.percent > 0, `Combo "${combo.id}" bonus.percent must be > 0`);
+
+    if (combo.syarat.type === 'elements') {
+      assert(combo.syarat.elements.length >= 2, `Combo "${combo.id}" requires >= 2 elements`);
+      for (const el of combo.syarat.elements) {
+        assert(elementIds.has(el), `Combo "${combo.id}" references unknown element "${el}"`);
+      }
+    } else {
+      assert(
+        combo.syarat.minUniqueElements >= 2 && combo.syarat.minUniqueElements <= 7,
+        `Combo "${combo.id}" minUniqueElements out of range`,
+      );
+    }
+  }
+}
+
+function validateRoles(data: RolesData): Set<RoleId> {
+  assert(data.roles.length === 5, `Expected 5 roles, got ${data.roles.length}`);
+  assert(data.teamFormation.totalSlots === 5, 'teamFormation.totalSlots must be 5');
+  assert(
+    data.teamFormation.frontSlots + data.teamFormation.backSlots === 5,
+    'frontSlots + backSlots must equal 5',
+  );
+
+  const ids = new Set(data.roles.map((r) => r.id));
+  assert(ids.size === 5, 'Duplicate role IDs found');
+  return ids;
+}
+
+function validateRarity(data: RarityData): Set<RarityId> {
+  assert(data.rarities.length === 5, `Expected 5 rarities, got ${data.rarities.length}`);
+  const totalRate = data.rarities.reduce((sum, r) => sum + r.gachaRate, 0);
+  assert(totalRate === 100, `Gacha rates must sum to 100, got ${totalRate}`);
+
+  const ids = new Set(data.rarities.map((r) => r.id));
+  assert(ids.size === 5, 'Duplicate rarity IDs found');
+  return ids;
+}
+
+function validateHeroes(
+  data: HeroesData,
+  elementIds: Set<ElementId>,
+  roleIds: Set<RoleId>,
+  rarityIds: Set<RarityId>,
+): Set<string> {
+  assert(data.heroes.length === 14, `Expected 14 heroes, got ${data.heroes.length}`);
+
+  const heroIds = new Set<string>();
+  const elementCounts = new Map<ElementId, number>();
+
+  for (const hero of data.heroes) {
+    assert(!heroIds.has(hero.id), `Duplicate hero id "${hero.id}"`);
+    heroIds.add(hero.id);
+    assert(elementIds.has(hero.element), `Hero "${hero.id}" has invalid element "${hero.element}"`);
+    assert(roleIds.has(hero.role), `Hero "${hero.id}" has invalid role "${hero.role}"`);
+    assert(rarityIds.has(hero.rarity), `Hero "${hero.id}" has invalid rarity "${hero.rarity}"`);
+
+    const { hp, atk, def, speed } = hero.baseStats;
+    assert(hp > 0 && atk > 0 && def > 0 && speed > 0, `Hero "${hero.id}" has non-positive stats`);
+
+    elementCounts.set(hero.element, (elementCounts.get(hero.element) ?? 0) + 1);
+  }
+
+  for (const el of elementIds) {
+    assert(
+      elementCounts.get(el) === 2,
+      `Element "${el}" must have 2 heroes, got ${elementCounts.get(el) ?? 0}`,
+    );
+  }
+
+  return heroIds;
+}
+
+function validateStages(data: StagesData, heroIds: Set<string>): void {
+  assert(data.chapters.length === 3, `Expected 3 chapters, got ${data.chapters.length}`);
+
+  const stageIds = new Set<string>();
+  for (const chapter of data.chapters) {
+    assert(
+      chapter.stages.length === 10,
+      `Chapter ${chapter.chapter} must have 10 stages, got ${chapter.stages.length}`,
+    );
+
+    chapter.stages.forEach((stage, idx) => {
+      assert(!stageIds.has(stage.id), `Duplicate stage id "${stage.id}"`);
+      stageIds.add(stage.id);
+      assert(stage.stageNumber === idx + 1, `Stage "${stage.id}" has mismatched stageNumber`);
+      assert(stage.recommendedPower > 0, `Stage "${stage.id}" recommendedPower must be > 0`);
+      assert(stage.enemies.length > 0, `Stage "${stage.id}" must have at least 1 enemy`);
+
+      if (stage.stageNumber === 10) {
+        assert(stage.isBoss === true, `Stage "${stage.id}" (last stage) must have isBoss=true`);
+      }
+
+      for (const enemy of stage.enemies) {
+        assert(heroIds.has(enemy.heroId), `Stage "${stage.id}" references unknown hero "${enemy.heroId}"`);
+        assert(enemy.level >= 1, `Stage "${stage.id}" enemy level must be >= 1`);
+        assert(enemy.slot >= 0 && enemy.slot <= 4, `Stage "${stage.id}" enemy slot must be 0..4`);
+      }
+    });
+  }
+}
+
+let cachedBundle: GameDataBundle | null = null;
+
+/**
+ * Loads and validates all static game data JSON files.
+ * Throws an Error if any schema or referential integrity check fails.
+ */
+export function loadGameData(): GameDataBundle {
+  if (cachedBundle) {
+    return cachedBundle;
+  }
+
+  const elements = elementsJson as ElementsData;
+  const combos = combosJson as CombosData;
+  const roles = rolesJson as RolesData;
+  const rarity = rarityJson as RarityData;
+  const heroes = heroesJson as HeroesData;
+  const stages = stagesJson as StagesData;
+
+  const elementIds = validateElements(elements);
+  validateCombos(combos, elementIds);
+  const roleIds = validateRoles(roles);
+  const rarityIds = validateRarity(rarity);
+  const heroIds = validateHeroes(heroes, elementIds, roleIds, rarityIds);
+  validateStages(stages, heroIds);
+
+  cachedBundle = { elements, combos, roles, rarity, heroes, stages };
+  return cachedBundle;
+}

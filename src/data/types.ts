@@ -1,0 +1,165 @@
+export type ElementId =
+  | 'api'
+  | 'daun'
+  | 'tanah'
+  | 'listrik'
+  | 'air'
+  | 'cahaya'
+  | 'dark';
+
+export type RoleId =
+  | 'warden'
+  | 'vanguard'
+  | 'reaper'
+  | 'deadeye'
+  | 'support';
+
+export type RarityId =
+  | 'common'
+  | 'uncommon'
+  | 'rare'
+  | 'epic'
+  | 'legend';
+
+export interface ElementDef {
+  id: ElementId;
+  nama: string;
+  color: string;
+  counters: ElementId[];
+  counteredBy: ElementId[];
+}
+
+export interface ElementsData {
+  advantageModifier: number;
+  disadvantageModifier: number;
+  elements: ElementDef[];
+}
+
+export type ComboSyarat =
+  | {
+      type: 'elements';
+      elements: ElementId[];
+    }
+  | {
+      type: 'unique_elements';
+      minUniqueElements: number;
+    };
+
+export interface ComboBonus {
+  stat: 'damage' | 'hp' | 'all';
+  percent: number;
+  label: string;
+}
+
+export interface ComboDef {
+  id: string;
+  nama: string;
+  syarat: ComboSyarat;
+  bonus: ComboBonus;
+  batasStack: number;
+}
+
+export interface CombosData {
+  defaultBonusPercent: number;
+  maxActiveCombos: number;
+  combos: ComboDef[];
+}
+
+export interface RoleDef {
+  id: RoleId;
+  nama: string;
+  classicRole: string;
+  preferredRow: 'front' | 'back';
+  targetPriority: 'front' | 'lowest_hp_or_back' | 'lowest_hp_ally';
+  fungsi: string;
+}
+
+export interface RolesData {
+  teamFormation: {
+    totalSlots: number;
+    frontSlots: number;
+    backSlots: number;
+  };
+  roles: RoleDef[];
+}
+
+export interface RarityDef {
+  id: RarityId;
+  nama: string;
+  warna: string;
+  colorHex: string;
+  gachaRate: number;
+  maxLevel: number;
+  gearSlots: number;
+  statMultiplier: number;
+  catatan: string;
+}
+
+export interface RarityData {
+  rarities: RarityDef[];
+}
+
+export interface HeroBaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  speed: number;
+}
+
+export interface HeroDef {
+  id: string;
+  nama: string;
+  element: ElementId;
+  role: RoleId;
+  rarity: RarityId;
+  baseStats: HeroBaseStats;
+  ultimateName: string;
+  ultimateDescription: string;
+}
+
+export interface HeroesData {
+  heroes: HeroDef[];
+}
+
+export interface StageEnemyDef {
+  heroId: string;
+  level: number;
+  slot: number;
+}
+
+export interface StageRewardsDef {
+  gold: number;
+  expMaterial: number;
+  firstClearGem?: number;
+}
+
+export interface StageDef {
+  id: string;
+  chapter: number;
+  stageNumber: number;
+  nama: string;
+  isBoss: boolean;
+  bossMechanic?: string;
+  recommendedPower: number;
+  enemies: StageEnemyDef[];
+  rewards: StageRewardsDef;
+}
+
+export interface ChapterDef {
+  chapter: number;
+  nama: string;
+  stages: StageDef[];
+}
+
+export interface StagesData {
+  chapters: ChapterDef[];
+}
+
+export interface GameDataBundle {
+  elements: ElementsData;
+  combos: CombosData;
+  roles: RolesData;
+  rarity: RarityData;
+  heroes: HeroesData;
+  stages: StagesData;
+}

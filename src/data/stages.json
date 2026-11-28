@@ -1,0 +1,488 @@
+{
+  "chapters": [
+    {
+      "chapter": 1,
+      "nama": "Reruntuhan Gerbang Waktu",
+      "stages": [
+        {
+          "id": "1-1",
+          "chapter": 1,
+          "stageNumber": 1,
+          "nama": "Gerbang Luar",
+          "isBoss": false,
+          "recommendedPower": 900,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 1, "slot": 0 },
+            { "heroId": "spark_deadeye", "level": 1, "slot": 2 }
+          ],
+          "rewards": { "gold": 120, "expMaterial": 80 }
+        },
+        {
+          "id": "1-2",
+          "chapter": 1,
+          "stageNumber": 2,
+          "nama": "Jalan Berdebu",
+          "isBoss": false,
+          "recommendedPower": 1100,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 2, "slot": 0 },
+            { "heroId": "thorn_reaper", "level": 2, "slot": 2 },
+            { "heroId": "spark_deadeye", "level": 2, "slot": 3 }
+          ],
+          "rewards": { "gold": 150, "expMaterial": 100 }
+        },
+        {
+          "id": "1-3",
+          "chapter": 1,
+          "stageNumber": 3,
+          "nama": "Jembatan Tua",
+          "isBoss": false,
+          "recommendedPower": 1350,
+          "enemies": [
+            { "heroId": "tide_vanguard", "level": 3, "slot": 0 },
+            { "heroId": "spark_deadeye", "level": 3, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 3, "slot": 3 }
+          ],
+          "rewards": { "gold": 180, "expMaterial": 120 }
+        },
+        {
+          "id": "1-4",
+          "chapter": 1,
+          "stageNumber": 4,
+          "nama": "Menara Penjaga",
+          "isBoss": false,
+          "recommendedPower": 1600,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 4, "slot": 0 },
+            { "heroId": "tide_vanguard", "level": 4, "slot": 1 },
+            { "heroId": "dusk_deadeye", "level": 4, "slot": 2 }
+          ],
+          "rewards": { "gold": 210, "expMaterial": 140 }
+        },
+        {
+          "id": "1-5",
+          "chapter": 1,
+          "stageNumber": 5,
+          "nama": "Alun-Alun Retak",
+          "isBoss": false,
+          "recommendedPower": 1850,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 5, "slot": 0 },
+            { "heroId": "thorn_reaper", "level": 5, "slot": 2 },
+            { "heroId": "sylva_support", "level": 5, "slot": 3 }
+          ],
+          "rewards": { "gold": 250, "expMaterial": 170 }
+        },
+        {
+          "id": "1-6",
+          "chapter": 1,
+          "stageNumber": 6,
+          "nama": "Lorong Kristal",
+          "isBoss": false,
+          "recommendedPower": 2100,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 6, "slot": 0 },
+            { "heroId": "tide_vanguard", "level": 6, "slot": 1 },
+            { "heroId": "spark_deadeye", "level": 6, "slot": 2 },
+            { "heroId": "sylva_support", "level": 6, "slot": 3 }
+          ],
+          "rewards": { "gold": 290, "expMaterial": 200 }
+        },
+        {
+          "id": "1-7",
+          "chapter": 1,
+          "stageNumber": 7,
+          "nama": "Pelataran Jam",
+          "isBoss": false,
+          "recommendedPower": 2350,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 7, "slot": 0 },
+            { "heroId": "thorn_reaper", "level": 7, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 7, "slot": 3 },
+            { "heroId": "halo_support", "level": 7, "slot": 4 }
+          ],
+          "rewards": { "gold": 330, "expMaterial": 230 }
+        },
+        {
+          "id": "1-8",
+          "chapter": 1,
+          "stageNumber": 8,
+          "nama": "Ruang Gema",
+          "isBoss": false,
+          "recommendedPower": 2650,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 8, "slot": 0 },
+            { "heroId": "tide_vanguard", "level": 8, "slot": 1 },
+            { "heroId": "ember_deadeye", "level": 8, "slot": 2 },
+            { "heroId": "sylva_support", "level": 8, "slot": 3 }
+          ],
+          "rewards": { "gold": 380, "expMaterial": 260 }
+        },
+        {
+          "id": "1-9",
+          "chapter": 1,
+          "stageNumber": 9,
+          "nama": "Ambang Inti",
+          "isBoss": false,
+          "recommendedPower": 2950,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 9, "slot": 0 },
+            { "heroId": "quake_vanguard", "level": 9, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 9, "slot": 2 },
+            { "heroId": "spark_deadeye", "level": 9, "slot": 3 },
+            { "heroId": "halo_support", "level": 9, "slot": 4 }
+          ],
+          "rewards": { "gold": 430, "expMaterial": 300 }
+        },
+        {
+          "id": "1-10",
+          "chapter": 1,
+          "stageNumber": 10,
+          "nama": "Boss: Penjaga Gerbang Pasir",
+          "isBoss": true,
+          "bossMechanic": "Perisai Elemen Tanah",
+          "recommendedPower": 3300,
+          "enemies": [
+            { "heroId": "quake_vanguard", "level": 12, "slot": 0 },
+            { "heroId": "stone_warden", "level": 10, "slot": 1 },
+            { "heroId": "ember_deadeye", "level": 10, "slot": 2 },
+            { "heroId": "thorn_reaper", "level": 10, "slot": 3 },
+            { "heroId": "mist_support", "level": 10, "slot": 4 }
+          ],
+          "rewards": { "gold": 750, "expMaterial": 500, "firstClearGem": 300 }
+        }
+      ]
+    },
+    {
+      "chapter": 2,
+      "nama": "Hutan Jam Pasir",
+      "stages": [
+        {
+          "id": "2-1",
+          "chapter": 2,
+          "stageNumber": 1,
+          "nama": "Tepi Rimba",
+          "isBoss": false,
+          "recommendedPower": 3700,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 11, "slot": 0 },
+            { "heroId": "thorn_reaper", "level": 11, "slot": 2 },
+            { "heroId": "sylva_support", "level": 11, "slot": 3 },
+            { "heroId": "dusk_deadeye", "level": 11, "slot": 4 }
+          ],
+          "rewards": { "gold": 480, "expMaterial": 340 }
+        },
+        {
+          "id": "2-2",
+          "chapter": 2,
+          "stageNumber": 2,
+          "nama": "Akar Berbisik",
+          "isBoss": false,
+          "recommendedPower": 4100,
+          "enemies": [
+            { "heroId": "quake_vanguard", "level": 12, "slot": 0 },
+            { "heroId": "thorn_reaper", "level": 12, "slot": 2 },
+            { "heroId": "spark_deadeye", "level": 12, "slot": 3 },
+            { "heroId": "sylva_support", "level": 12, "slot": 4 }
+          ],
+          "rewards": { "gold": 530, "expMaterial": 380 }
+        },
+        {
+          "id": "2-3",
+          "chapter": 2,
+          "stageNumber": 3,
+          "nama": "Sungai Kabut",
+          "isBoss": false,
+          "recommendedPower": 4550,
+          "enemies": [
+            { "heroId": "tide_vanguard", "level": 13, "slot": 0 },
+            { "heroId": "stone_warden", "level": 13, "slot": 1 },
+            { "heroId": "ember_deadeye", "level": 13, "slot": 2 },
+            { "heroId": "mist_support", "level": 13, "slot": 3 }
+          ],
+          "rewards": { "gold": 580, "expMaterial": 420 }
+        },
+        {
+          "id": "2-4",
+          "chapter": 2,
+          "stageNumber": 4,
+          "nama": "Lembah Lumut",
+          "isBoss": false,
+          "recommendedPower": 5000,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 14, "slot": 0 },
+            { "heroId": "quake_vanguard", "level": 14, "slot": 1 },
+            { "heroId": "thorn_reaper", "level": 14, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 14, "slot": 3 },
+            { "heroId": "sylva_support", "level": 14, "slot": 4 }
+          ],
+          "rewards": { "gold": 640, "expMaterial": 460 }
+        },
+        {
+          "id": "2-5",
+          "chapter": 2,
+          "stageNumber": 5,
+          "nama": "Kuil Ranting",
+          "isBoss": false,
+          "recommendedPower": 5500,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 15, "slot": 0 },
+            { "heroId": "tide_vanguard", "level": 15, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 15, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 15, "slot": 3 },
+            { "heroId": "halo_support", "level": 15, "slot": 4 }
+          ],
+          "rewards": { "gold": 700, "expMaterial": 510 }
+        },
+        {
+          "id": "2-6",
+          "chapter": 2,
+          "stageNumber": 6,
+          "nama": "Rawa Cahaya",
+          "isBoss": false,
+          "recommendedPower": 6050,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 16, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 16, "slot": 1 },
+            { "heroId": "dusk_deadeye", "level": 16, "slot": 2 },
+            { "heroId": "halo_support", "level": 16, "slot": 3 },
+            { "heroId": "mist_support", "level": 16, "slot": 4 }
+          ],
+          "rewards": { "gold": 760, "expMaterial": 560 }
+        },
+        {
+          "id": "2-7",
+          "chapter": 2,
+          "stageNumber": 7,
+          "nama": "Jantung Hutan",
+          "isBoss": false,
+          "recommendedPower": 6600,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 17, "slot": 0 },
+            { "heroId": "quake_vanguard", "level": 17, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 17, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 17, "slot": 3 },
+            { "heroId": "sylva_support", "level": 17, "slot": 4 }
+          ],
+          "rewards": { "gold": 830, "expMaterial": 610 }
+        },
+        {
+          "id": "2-8",
+          "chapter": 2,
+          "stageNumber": 8,
+          "nama": "Pohon Abadi",
+          "isBoss": false,
+          "recommendedPower": 7200,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 18, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 18, "slot": 1 },
+            { "heroId": "void_reaper", "level": 18, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 18, "slot": 3 },
+            { "heroId": "mist_support", "level": 18, "slot": 4 }
+          ],
+          "rewards": { "gold": 900, "expMaterial": 670 }
+        },
+        {
+          "id": "2-9",
+          "chapter": 2,
+          "stageNumber": 9,
+          "nama": "Altar Musim",
+          "isBoss": false,
+          "recommendedPower": 7850,
+          "enemies": [
+            { "heroId": "quake_vanguard", "level": 19, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 19, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 19, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 19, "slot": 3 },
+            { "heroId": "mist_support", "level": 19, "slot": 4 }
+          ],
+          "rewards": { "gold": 980, "expMaterial": 730 }
+        },
+        {
+          "id": "2-10",
+          "chapter": 2,
+          "stageNumber": 10,
+          "nama": "Boss: Roh Rimba Retak",
+          "isBoss": true,
+          "bossMechanic": "Regenerasi Daun & Perisai",
+          "recommendedPower": 8600,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 20, "slot": 0 },
+            { "heroId": "quake_vanguard", "level": 21, "slot": 1 },
+            { "heroId": "thorn_reaper", "level": 20, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 20, "slot": 3 },
+            { "heroId": "sylva_support", "level": 22, "slot": 4 }
+          ],
+          "rewards": { "gold": 1500, "expMaterial": 1100, "firstClearGem": 450 }
+        }
+      ]
+    },
+    {
+      "chapter": 3,
+      "nama": "Menara Kronos Retak",
+      "stages": [
+        {
+          "id": "3-1",
+          "chapter": 3,
+          "stageNumber": 1,
+          "nama": "Tangga Roda Gigi",
+          "isBoss": false,
+          "recommendedPower": 9500,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 22, "slot": 0 },
+            { "heroId": "tide_vanguard", "level": 22, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 22, "slot": 2 },
+            { "heroId": "spark_deadeye", "level": 22, "slot": 3 },
+            { "heroId": "halo_support", "level": 22, "slot": 4 }
+          ],
+          "rewards": { "gold": 1100, "expMaterial": 820 }
+        },
+        {
+          "id": "3-2",
+          "chapter": 3,
+          "stageNumber": 2,
+          "nama": "Ruang Pendulum",
+          "isBoss": false,
+          "recommendedPower": 10400,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 23, "slot": 0 },
+            { "heroId": "quake_vanguard", "level": 23, "slot": 1 },
+            { "heroId": "void_reaper", "level": 23, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 23, "slot": 3 },
+            { "heroId": "mist_support", "level": 23, "slot": 4 }
+          ],
+          "rewards": { "gold": 1200, "expMaterial": 900 }
+        },
+        {
+          "id": "3-3",
+          "chapter": 3,
+          "stageNumber": 3,
+          "nama": "Galeri Bayangan",
+          "isBoss": false,
+          "recommendedPower": 11400,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 24, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 24, "slot": 1 },
+            { "heroId": "void_reaper", "level": 24, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 24, "slot": 3 },
+            { "heroId": "halo_support", "level": 24, "slot": 4 }
+          ],
+          "rewards": { "gold": 1320, "expMaterial": 980 }
+        },
+        {
+          "id": "3-4",
+          "chapter": 3,
+          "stageNumber": 4,
+          "nama": "Jembatan Aether",
+          "isBoss": false,
+          "recommendedPower": 12500,
+          "enemies": [
+            { "heroId": "quake_vanguard", "level": 25, "slot": 0 },
+            { "heroId": "tide_vanguard", "level": 25, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 25, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 25, "slot": 3 },
+            { "heroId": "mist_support", "level": 25, "slot": 4 }
+          ],
+          "rewards": { "gold": 1440, "expMaterial": 1060 }
+        },
+        {
+          "id": "3-5",
+          "chapter": 3,
+          "stageNumber": 5,
+          "nama": "Cermin Masa Lalu",
+          "isBoss": false,
+          "recommendedPower": 13600,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 26, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 26, "slot": 1 },
+            { "heroId": "thorn_reaper", "level": 26, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 26, "slot": 3 },
+            { "heroId": "sylva_support", "level": 26, "slot": 4 }
+          ],
+          "rewards": { "gold": 1580, "expMaterial": 1150 }
+        },
+        {
+          "id": "3-6",
+          "chapter": 3,
+          "stageNumber": 6,
+          "nama": "Aula Petir",
+          "isBoss": false,
+          "recommendedPower": 14800,
+          "enemies": [
+            { "heroId": "stone_warden", "level": 27, "slot": 0 },
+            { "heroId": "quake_vanguard", "level": 27, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 27, "slot": 2 },
+            { "heroId": "spark_deadeye", "level": 27, "slot": 3 },
+            { "heroId": "mist_support", "level": 27, "slot": 4 }
+          ],
+          "rewards": { "gold": 1720, "expMaterial": 1250 }
+        },
+        {
+          "id": "3-7",
+          "chapter": 3,
+          "stageNumber": 7,
+          "nama": "Koridor Gerhana",
+          "isBoss": false,
+          "recommendedPower": 16000,
+          "enemies": [
+            { "heroId": "dawn_vanguard", "level": 28, "slot": 0 },
+            { "heroId": "ignis_warden", "level": 28, "slot": 1 },
+            { "heroId": "void_reaper", "level": 28, "slot": 2 },
+            { "heroId": "dusk_deadeye", "level": 28, "slot": 3 },
+            { "heroId": "halo_support", "level": 28, "slot": 4 }
+          ],
+          "rewards": { "gold": 1860, "expMaterial": 1360 }
+        },
+        {
+          "id": "3-8",
+          "chapter": 3,
+          "stageNumber": 8,
+          "nama": "Puncak Pecahan",
+          "isBoss": false,
+          "recommendedPower": 17300,
+          "enemies": [
+            { "heroId": "quake_vanguard", "level": 29, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 29, "slot": 1 },
+            { "heroId": "volt_reaper", "level": 29, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 29, "slot": 3 },
+            { "heroId": "mist_support", "level": 29, "slot": 4 }
+          ],
+          "rewards": { "gold": 2000, "expMaterial": 1480 }
+        },
+        {
+          "id": "3-9",
+          "chapter": 3,
+          "stageNumber": 9,
+          "nama": "Gerbang Jam Pasir",
+          "isBoss": false,
+          "recommendedPower": 18600,
+          "enemies": [
+            { "heroId": "ignis_warden", "level": 30, "slot": 0 },
+            { "heroId": "dawn_vanguard", "level": 30, "slot": 1 },
+            { "heroId": "void_reaper", "level": 30, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 30, "slot": 3 },
+            { "heroId": "halo_support", "level": 30, "slot": 4 }
+          ],
+          "rewards": { "gold": 2180, "expMaterial": 1600 }
+        },
+        {
+          "id": "3-10",
+          "chapter": 3,
+          "stageNumber": 10,
+          "nama": "Boss: Hakim Waktu Kronos",
+          "isBoss": true,
+          "bossMechanic": "Perisai Cahaya & Dark",
+          "recommendedPower": 20500,
+          "enemies": [
+            { "heroId": "dawn_vanguard", "level": 33, "slot": 0 },
+            { "heroId": "ignis_warden", "level": 32, "slot": 1 },
+            { "heroId": "void_reaper", "level": 33, "slot": 2 },
+            { "heroId": "ember_deadeye", "level": 32, "slot": 3 },
+            { "heroId": "mist_support", "level": 32, "slot": 4 }
+          ],
+          "rewards": { "gold": 3200, "expMaterial": 2400, "firstClearGem": 600 }
+        }
+      ]
+    }
+  ]
+}

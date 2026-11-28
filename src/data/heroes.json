@@ -1,0 +1,144 @@
+{
+  "heroes": [
+    {
+      "id": "ignis_warden",
+      "nama": "Kaelen",
+      "element": "api",
+      "role": "warden",
+      "rarity": "rare",
+      "baseStats": { "hp": 1450, "atk": 95, "def": 82, "speed": 90 },
+      "ultimateName": "Molten Bastion",
+      "ultimateDescription": "Memberikan perisai api dan menyerang musuh terdepan."
+    },
+    {
+      "id": "ember_deadeye",
+      "nama": "Pyra",
+      "element": "api",
+      "role": "deadeye",
+      "rarity": "epic",
+      "baseStats": { "hp": 880, "atk": 165, "def": 42, "speed": 115 },
+      "ultimateName": "Solar Barrage",
+      "ultimateDescription": "Menembakkan rentetan panah api ke 3 musuh."
+    },
+    {
+      "id": "sylva_support",
+      "nama": "Liora",
+      "element": "daun",
+      "role": "support",
+      "rarity": "rare",
+      "baseStats": { "hp": 1020, "atk": 110, "def": 55, "speed": 108 },
+      "ultimateName": "Verdant Bloom",
+      "ultimateDescription": "Memulihkan HP seluruh sekutu berdasarkan ATK."
+    },
+    {
+      "id": "thorn_reaper",
+      "nama": "Vexis",
+      "element": "daun",
+      "role": "reaper",
+      "rarity": "uncommon",
+      "baseStats": { "hp": 860, "atk": 148, "def": 40, "speed": 122 },
+      "ultimateName": "Briar Ambush",
+      "ultimateDescription": "Menyerang musuh ber-HP terendah dengan damage burst."
+    },
+    {
+      "id": "stone_warden",
+      "nama": "Bram",
+      "element": "tanah",
+      "role": "warden",
+      "rarity": "common",
+      "baseStats": { "hp": 1320, "atk": 80, "def": 78, "speed": 82 },
+      "ultimateName": "Earthen Wall",
+      "ultimateDescription": "Meningkatkan DEF diri sendiri dan menyerap damage."
+    },
+    {
+      "id": "quake_vanguard",
+      "nama": "Terra",
+      "element": "tanah",
+      "role": "vanguard",
+      "rarity": "epic",
+      "baseStats": { "hp": 1260, "atk": 142, "def": 68, "speed": 98 },
+      "ultimateName": "Tectonic Slam",
+      "ultimateDescription": "Menghantam barisan depan musuh dengan gelombang kejut."
+    },
+    {
+      "id": "volt_reaper",
+      "nama": "Zeph",
+      "element": "listrik",
+      "role": "reaper",
+      "rarity": "epic",
+      "baseStats": { "hp": 910, "atk": 172, "def": 44, "speed": 134 },
+      "ultimateName": "Thunder Blink",
+      "ultimateDescription": "Menyambar target belakang dengan serangan kilat kritis."
+    },
+    {
+      "id": "spark_deadeye",
+      "nama": "Voltia",
+      "element": "listrik",
+      "role": "deadeye",
+      "rarity": "common",
+      "baseStats": { "hp": 760, "atk": 128, "def": 36, "speed": 112 },
+      "ultimateName": "Arc Shot",
+      "ultimateDescription": "Menembakkan peluru listrik berantai ke dua musuh."
+    },
+    {
+      "id": "tide_vanguard",
+      "nama": "Corin",
+      "element": "air",
+      "role": "vanguard",
+      "rarity": "uncommon",
+      "baseStats": { "hp": 1140, "atk": 124, "def": 58, "speed": 100 },
+      "ultimateName": "Riptide Cleave",
+      "ultimateDescription": "Menyerang barisan depan dan memulihkan sebagian HP."
+    },
+    {
+      "id": "mist_support",
+      "nama": "Nereia",
+      "element": "air",
+      "role": "support",
+      "rarity": "epic",
+      "baseStats": { "hp": 1060, "atk": 122, "def": 56, "speed": 116 },
+      "ultimateName": "Tidal Blessing",
+      "ultimateDescription": "Heal tim dan meningkatkan kecepatan serangan sementara."
+    },
+    {
+      "id": "dawn_vanguard",
+      "nama": "Aurelia",
+      "element": "cahaya",
+      "role": "vanguard",
+      "rarity": "legend",
+      "baseStats": { "hp": 1480, "atk": 178, "def": 76, "speed": 114 },
+      "ultimateName": "Chrono Radiance",
+      "ultimateDescription": "Damage cahaya ke seluruh musuh dan heal ringan tim."
+    },
+    {
+      "id": "halo_support",
+      "nama": "Seraph",
+      "element": "cahaya",
+      "role": "support",
+      "rarity": "rare",
+      "baseStats": { "hp": 1040, "atk": 118, "def": 58, "speed": 110 },
+      "ultimateName": "Solar Sanctuary",
+      "ultimateDescription": "Memulihkan HP sekutu dengan HP terendah secara besar."
+    },
+    {
+      "id": "void_reaper",
+      "nama": "Nyx",
+      "element": "dark",
+      "role": "reaper",
+      "rarity": "legend",
+      "baseStats": { "hp": 980, "atk": 195, "def": 48, "speed": 138 },
+      "ultimateName": "Hourglass Sever",
+      "ultimateDescription": "Eksekusi bayangan ke target terlemah dengan damage besar."
+    },
+    {
+      "id": "dusk_deadeye",
+      "nama": "Malakor",
+      "element": "dark",
+      "role": "deadeye",
+      "rarity": "uncommon",
+      "baseStats": { "hp": 820, "atk": 140, "def": 38, "speed": 114 },
+      "ultimateName": "Shadow Volley",
+      "ultimateDescription": "Menembakkan panah kegelapan ke barisan musuh."
+    }
+  ]
+}

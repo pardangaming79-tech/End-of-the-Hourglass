@@ -1,0 +1,90 @@
+{
+  "defaultBonusPercent": 0.1,
+  "maxActiveCombos": 3,
+  "combos": [
+    {
+      "id": "scald",
+      "nama": "Scald",
+      "syarat": {
+        "type": "elements",
+        "elements": ["api", "air"]
+      },
+      "bonus": {
+        "stat": "damage",
+        "percent": 0.1,
+        "label": "+10% damage"
+      },
+      "batasStack": 1
+    },
+    {
+      "id": "thunderstorm",
+      "nama": "Thunderstorm",
+      "syarat": {
+        "type": "elements",
+        "elements": ["air", "listrik"]
+      },
+      "bonus": {
+        "stat": "damage",
+        "percent": 0.1,
+        "label": "+10% damage"
+      },
+      "batasStack": 1
+    },
+    {
+      "id": "kathula",
+      "nama": "Kathula",
+      "syarat": {
+        "type": "elements",
+        "elements": ["api", "daun"]
+      },
+      "bonus": {
+        "stat": "damage",
+        "percent": 0.1,
+        "label": "+10% damage"
+      },
+      "batasStack": 1
+    },
+    {
+      "id": "deepwood",
+      "nama": "Deepwood",
+      "syarat": {
+        "type": "elements",
+        "elements": ["daun", "tanah"]
+      },
+      "bonus": {
+        "stat": "hp",
+        "percent": 0.1,
+        "label": "+10% HP"
+      },
+      "batasStack": 1
+    },
+    {
+      "id": "eclipse",
+      "nama": "Eclipse",
+      "syarat": {
+        "type": "elements",
+        "elements": ["cahaya", "dark"]
+      },
+      "bonus": {
+        "stat": "damage",
+        "percent": 0.15,
+        "label": "+15% damage"
+      },
+      "batasStack": 1
+    },
+    {
+      "id": "elemental_nexus",
+      "nama": "Elemental Nexus",
+      "syarat": {
+        "type": "unique_elements",
+        "minUniqueElements": 5
+      },
+      "bonus": {
+        "stat": "all",
+        "percent": 0.1,
+        "label": "+10% semua stat"
+      },
+      "batasStack": 1
+    }
+  ]
+}

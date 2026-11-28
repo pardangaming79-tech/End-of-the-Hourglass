@@ -1,0 +1,49 @@
+{
+  "teamFormation": {
+    "totalSlots": 5,
+    "frontSlots": 2,
+    "backSlots": 3
+  },
+  "roles": [
+    {
+      "id": "warden",
+      "nama": "Warden",
+      "classicRole": "Tank",
+      "preferredRow": "front",
+      "targetPriority": "front",
+      "fungsi": "HP & DEF tinggi, menahan serangan di barisan depan."
+    },
+    {
+      "id": "vanguard",
+      "nama": "Vanguard",
+      "classicRole": "Fighter",
+      "preferredRow": "front",
+      "targetPriority": "front",
+      "fungsi": "Seimbang antara serangan dan daya tahan, lini depan-tengah."
+    },
+    {
+      "id": "reaper",
+      "nama": "Reaper",
+      "classicRole": "Assassin",
+      "preferredRow": "back",
+      "targetPriority": "lowest_hp_or_back",
+      "fungsi": "Damage burst tinggi, menyasar musuh berHP rendah/belakang."
+    },
+    {
+      "id": "deadeye",
+      "nama": "Deadeye",
+      "classicRole": "Marksman",
+      "preferredRow": "back",
+      "targetPriority": "front",
+      "fungsi": "Damage jarak jauh stabil di barisan belakang."
+    },
+    {
+      "id": "support",
+      "nama": "Support",
+      "classicRole": "Support",
+      "preferredRow": "back",
+      "targetPriority": "lowest_hp_ally",
+      "fungsi": "Heal, buff tim, atau debuff musuh."
+    }
+  ]
+}

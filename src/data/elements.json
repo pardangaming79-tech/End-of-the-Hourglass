@@ -1,0 +1,55 @@
+{
+  "advantageModifier": 0.25,
+  "disadvantageModifier": -0.25,
+  "elements": [
+    {
+      "id": "api",
+      "nama": "Api",
+      "color": "#ef476f",
+      "counters": ["daun"],
+      "counteredBy": ["air"]
+    },
+    {
+      "id": "daun",
+      "nama": "Daun",
+      "color": "#06d6a0",
+      "counters": ["tanah"],
+      "counteredBy": ["api"]
+    },
+    {
+      "id": "tanah",
+      "nama": "Tanah",
+      "color": "#b08968",
+      "counters": ["listrik"],
+      "counteredBy": ["daun"]
+    },
+    {
+      "id": "listrik",
+      "nama": "Listrik",
+      "color": "#ffd166",
+      "counters": ["air"],
+      "counteredBy": ["tanah"]
+    },
+    {
+      "id": "air",
+      "nama": "Air",
+      "color": "#118ab2",
+      "counters": ["api"],
+      "counteredBy": ["listrik"]
+    },
+    {
+      "id": "cahaya",
+      "nama": "Cahaya",
+      "color": "#fff3b0",
+      "counters": ["dark"],
+      "counteredBy": ["dark"]
+    },
+    {
+      "id": "dark",
+      "nama": "Dark",
+      "color": "#7b2cbf",
+      "counters": ["cahaya"],
+      "counteredBy": ["cahaya"]
+    }
+  ]
+}
