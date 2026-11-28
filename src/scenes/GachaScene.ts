@@ -56,22 +56,36 @@ export class GachaScene extends Phaser.Scene {
       .setStrokeStyle(1, 0x2b3654);
     root.add(bg);
 
-    const backBtn = this.add
+    const backLobbyBtn = this.add
       .rectangle(76, 32, 112, 38, 0x253252)
       .setStrokeStyle(1.5, 0x4b5e8a)
       .setInteractive({ useHandCursor: true });
-    const backLbl = this.add
-      .text(76, 32, '← City', {
+    const backLobbyLbl = this.add
+      .text(76, 32, '← Lobby', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
-    backBtn.on('pointerdown', () => this.scene.start(SceneKey.City));
+    backLobbyBtn.on('pointerdown', () => this.scene.start(SceneKey.Lobby));
+
+    const backCityBtn = this.add
+      .rectangle(192, 32, 98, 38, 0x1e2942)
+      .setStrokeStyle(1.5, 0x4b5e8a)
+      .setInteractive({ useHandCursor: true });
+    const backCityLbl = this.add
+      .text(192, 32, '← City', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#cbd5e1',
+      })
+      .setOrigin(0.5);
+    backCityBtn.on('pointerdown', () => this.scene.start(SceneKey.City));
 
     const title = this.add
-      .text(164, 32, 'Gacha Summon', {
+      .text(262, 32, 'Gacha Summon', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '22px',
         fontStyle: 'bold',
@@ -102,7 +116,7 @@ export class GachaScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    root.add([backBtn, backLbl, title, ticketTxt, gemTxt]);
+    root.add([backLobbyBtn, backLobbyLbl, backCityBtn, backCityLbl, title, ticketTxt, gemTxt]);
   }
 
   private renderPoolTabs(root: Phaser.GameObjects.Container): void {

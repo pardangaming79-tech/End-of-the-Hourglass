@@ -7,7 +7,7 @@ import {
   getQuickBattleRemaining,
   hasUnclaimedAfkRewards,
 } from '../core/afkSystem';
-import { GAME_HEIGHT, GAME_WIDTH, SceneKey, type SceneKeyType } from '../core/constants';
+import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import {
   calculateTeamPower,
   getRequiredExpForLevel,
@@ -16,20 +16,11 @@ import { hasUnclaimedDailyShopFreeItem } from '../core/shopSystem';
 import { loadGameData } from '../data/loader';
 import type { GameDataBundle } from '../data/types';
 import {
-  exportSaveCode,
-  importSaveCode,
   loadSave,
-  resetSave,
   saveProgress,
   type SaveData,
 } from '../save/saveManager';
-
-interface BottomTabDef {
-  label: string;
-  sceneKey?: SceneKeyType;
-  isHighlighted?: boolean;
-  onClick?: () => void;
-}
+import { createBottomNavBar } from '../ui/SceneNav';
 
 export class LobbyScene extends Phaser.Scene {
   private saveData!: SaveData;
@@ -288,54 +279,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private renderBottomNavBar(): void {
-    const barY = GAME_HEIGHT - 54;
-    this.add
-      .rectangle(GAME_WIDTH / 2, barY, GAME_WIDTH, 92, 0x0b101c, 0.94)
-      .setStrokeStyle(1.5, 0x2b3654);
-
-    // GDD: Hero, Campaign, City (highlighted in Lobby), Shop, Pengaturan
-    const tabs: BottomTabDef[] = [
-      { label: 'Hero', sceneKey: SceneKey.Hero },
-      { label: 'Campaign', sceneKey: SceneKey.Campaign },
-      { label: 'City', sceneKey: SceneKey.City, isHighlighted: true },
-      { label: 'Shop', sceneKey: SceneKey.Shop },
-      {
-        label: 'Pengaturan',
-        onClick: () => this.openSettingsModal(),
-      },
-    ];
-
-    const btnW = 196;
-    const gap = 24;
-    const totalW = tabs.length * btnW + (tabs.length - 1) * gap;
-    const startX = (GAME_WIDTH - totalW) / 2 + btnW / 2;
-
-    tabs.forEach((tab, idx) => {
-      const x = startX + idx * (btnW + gap);
-      const isActive = Boolean(tab.isHighlighted);
-
-      const bg = this.add
-        .rectangle(x, barY, btnW, 56, isActive ? 0x3b5bdb : 0x1e2942)
-        .setStrokeStyle(2, isActive ? 0xffd166 : 0x39486e)
-        .setInteractive({ useHandCursor: true });
-
-      this.add
-        .text(x, barY, tab.label, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '18px',
-          fontStyle: 'bold',
-          color: isActive ? '#ffffff' : '#cbd5e1',
-        })
-        .setOrigin(0.5);
-
-      bg.on('pointerdown', () => {
-        if (tab.onClick) {
-          tab.onClick();
-        } else if (tab.sceneKey) {
-          this.scene.start(tab.sceneKey);
-        }
-      });
-    });
+    createBottomNavBar(this, 'City');
   }
 
   private openAfkChestModal(): void {
@@ -491,106 +435,6 @@ export class LobbyScene extends Phaser.Scene {
       rewardTxt,
       ...claimObjs,
       ...qbObjs,
-      ...closeObjs,
-    ]);
-  }
-
-  private openSettingsModal(): void {
-    if (this.modalContainer) {
-      this.modalContainer.destroy();
-    }
-
-    const container = this.add.container(0, 0).setDepth(100);
-    this.modalContainer = container;
-
-    const backdrop = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.75)
-      .setInteractive();
-    const panel = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 520, 290, 0x162038)
-      .setStrokeStyle(2, 0x4b5e8a);
-
-    const title = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 105, 'Pengaturan & Save Code', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '22px',
-        fontStyle: 'bold',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5);
-
-    const info = this.add
-      .text(
-        GAME_WIDTH / 2,
-        GAME_HEIGHT / 2 - 58,
-        'Cadangkan atau pulihkan progres lewat Save Code.',
-        {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
-          color: '#cbd5e1',
-        },
-      )
-      .setOrigin(0.5);
-
-    const makeBtn = (
-      x: number,
-      y: number,
-      w: number,
-      label: string,
-      color: number,
-      cb: () => void,
-    ) => {
-      const b = this.add
-        .rectangle(x, y, w, 44, color)
-        .setStrokeStyle(1.5, 0x64748b)
-        .setInteractive({ useHandCursor: true });
-      const t = this.add
-        .text(x, y, label, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '15px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0.5);
-      b.on('pointerdown', cb);
-      return [b, t];
-    };
-
-    const exportObjs = makeBtn(GAME_WIDTH / 2 - 115, GAME_HEIGHT / 2, 200, 'Export Save Code', 0x2563eb, () => {
-      const code = exportSaveCode(this.saveData);
-      window.prompt('Salin Save Code Anda:', code);
-    });
-
-    const importObjs = makeBtn(GAME_WIDTH / 2 + 115, GAME_HEIGHT / 2, 200, 'Import Save Code', 0x0d9488, () => {
-      const code = window.prompt('Tempel Save Code Anda:');
-      if (!code) return;
-      try {
-        const imported = importSaveCode(code);
-        saveProgress(imported);
-        this.scene.restart();
-      } catch (err) {
-        this.showToast(err instanceof Error ? err.message : 'Save Code tidak valid.');
-      }
-    });
-
-    const resetObjs = makeBtn(GAME_WIDTH / 2 - 115, GAME_HEIGHT / 2 + 74, 200, 'Reset Save', 0x991b1b, () => {
-      resetSave();
-      this.scene.restart();
-    });
-
-    const closeObjs = makeBtn(GAME_WIDTH / 2 + 115, GAME_HEIGHT / 2 + 74, 200, 'Tutup', 0x334155, () => {
-      container.destroy();
-      this.modalContainer = undefined;
-    });
-
-    container.add([
-      backdrop,
-      panel,
-      title,
-      info,
-      ...exportObjs,
-      ...importObjs,
-      ...resetObjs,
       ...closeObjs,
     ]);
   }

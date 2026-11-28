@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { createBottomNavBar } from '../ui/SceneNav';
 
 export class CityScene extends Phaser.Scene {
   constructor() {
@@ -109,5 +110,7 @@ export class CityScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
     });
+
+    createBottomNavBar(this, 'City');
   }
 }

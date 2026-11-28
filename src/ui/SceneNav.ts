@@ -1,95 +1,62 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, SceneKey, type SceneKeyType } from '../core/constants';
+import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { openSettingsModal } from './SettingsModal';
 
-const NAV_ITEMS: { key: SceneKeyType; label: string }[] = [
-  { key: SceneKey.Lobby, label: 'Lobby' },
-  { key: SceneKey.Hero, label: 'Hero' },
-  { key: SceneKey.Campaign, label: 'Campaign' },
-  { key: SceneKey.City, label: 'City' },
-  { key: SceneKey.Shop, label: 'Shop' },
-  { key: SceneKey.Battle, label: 'Battle' },
+export type BottomNavTabId = 'Hero' | 'Campaign' | 'City' | 'Shop' | 'Pengaturan';
+
+const NAV_ITEMS: { id: BottomNavTabId; label: string }[] = [
+  { id: 'Hero', label: 'Hero' },
+  { id: 'Campaign', label: 'Campaign' },
+  { id: 'City', label: 'City' },
+  { id: 'Shop', label: 'Shop' },
+  { id: 'Pengaturan', label: 'Pengaturan' },
 ];
 
 /**
- * Renders a placeholder screen layout with scene title, subtitle, and bottom
- * navigation bar so every scene can be tested and switched interactively.
+ * Renders the 5-item bottom navigation bar (Hero, Campaign, City, Shop, Pengaturan)
+ * with the active tab highlighted.
  */
-export function renderPlaceholderScene(
+export function createBottomNavBar(
   scene: Phaser.Scene,
-  activeKey: SceneKeyType,
-  subtitle: string,
-): void {
-  scene.add
-    .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x131a2b)
-    .setOrigin(0.5);
-
-  scene.add
-    .text(GAME_WIDTH / 2, 180, `${activeKey} Scene`, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '48px',
-      fontStyle: 'bold',
-      color: '#ffd166',
-    })
-    .setOrigin(0.5);
-
-  scene.add
-    .text(GAME_WIDTH / 2, 250, subtitle, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '22px',
-      color: '#c7d0e6',
-    })
-    .setOrigin(0.5);
-
-  createSceneNavBar(scene, activeKey);
-}
-
-/**
- * Creates a bottom navigation bar to switch between scenes.
- */
-export function createSceneNavBar(
-  scene: Phaser.Scene,
-  activeKey: SceneKeyType,
+  activeTab: BottomNavTabId,
 ): void {
   const barY = GAME_HEIGHT - 54;
   scene.add
-    .rectangle(GAME_WIDTH / 2, barY, GAME_WIDTH, 84, 0x0b101c, 0.92)
-    .setStrokeStyle(1, 0x2b3654);
+    .rectangle(GAME_WIDTH / 2, barY, GAME_WIDTH, 92, 0x0b101c, 0.94)
+    .setStrokeStyle(1.5, 0x2b3654);
 
-  const buttonWidth = 156;
-  const gap = 18;
-  const totalWidth = NAV_ITEMS.length * buttonWidth + (NAV_ITEMS.length - 1) * gap;
-  const startX = (GAME_WIDTH - totalWidth) / 2 + buttonWidth / 2;
+  const btnW = 196;
+  const gap = 24;
+  const totalW = NAV_ITEMS.length * btnW + (NAV_ITEMS.length - 1) * gap;
+  const startX = (GAME_WIDTH - totalW) / 2 + btnW / 2;
 
   NAV_ITEMS.forEach((item, index) => {
-    const x = startX + index * (buttonWidth + gap);
-    const isActive = item.key === activeKey;
+    const x = startX + index * (btnW + gap);
+    const isActive = item.id === activeTab;
 
     const bg = scene.add
-      .rectangle(x, barY, buttonWidth, 52, isActive ? 0x3b5bdb : 0x1e2942)
+      .rectangle(x, barY, btnW, 56, isActive ? 0x3b5bdb : 0x1e2942)
       .setStrokeStyle(2, isActive ? 0xffd166 : 0x39486e)
       .setInteractive({ useHandCursor: true });
 
-    const label = scene.add
+    scene.add
       .text(x, barY, item.label, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '18px',
-        fontStyle: isActive ? 'bold' : 'normal',
-        color: isActive ? '#ffffff' : '#c7d0e6',
+        fontStyle: 'bold',
+        color: isActive ? '#ffffff' : '#cbd5e1',
       })
       .setOrigin(0.5);
 
-    if (!isActive) {
-      bg.on('pointerover', () => {
-        bg.setFillStyle(0x2a395c);
-        label.setColor('#ffffff');
-      });
-      bg.on('pointerout', () => {
-        bg.setFillStyle(0x1e2942);
-        label.setColor('#c7d0e6');
-      });
-      bg.on('pointerdown', () => {
-        scene.scene.start(item.key);
-      });
-    }
+    bg.on('pointerdown', () => {
+      if (item.id === 'Pengaturan') {
+        openSettingsModal(scene);
+        return;
+      }
+      const targetScene = SceneKey[item.id];
+      if (scene.scene.key !== targetScene) {
+        scene.scene.start(targetScene);
+      }
+    });
   });
 }
