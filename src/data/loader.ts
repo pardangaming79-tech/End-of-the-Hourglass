@@ -1,3 +1,4 @@
+import battleRulesJson from './battleRules.json';
 import combosJson from './combos.json';
 import elementsJson from './elements.json';
 import heroesJson from './heroes.json';
@@ -5,6 +6,7 @@ import rarityJson from './rarity.json';
 import rolesJson from './roles.json';
 import stagesJson from './stages.json';
 import type {
+  BattleRulesData,
   CombosData,
   ElementId,
   ElementsData,
@@ -154,6 +156,14 @@ function validateStages(data: StagesData, heroIds: Set<string>): void {
   }
 }
 
+function validateBattleRules(data: BattleRulesData): void {
+  assert(data.maxMana > 0, 'battleRules.maxMana must be > 0');
+  assert(data.manaOnAttack > 0, 'battleRules.manaOnAttack must be > 0');
+  assert(data.manaOnHit >= 0, 'battleRules.manaOnHit must be >= 0');
+  assert(data.baseAttackIntervalSeconds > 0, 'battleRules.baseAttackIntervalSeconds must be > 0');
+  assert(data.ultimateDamageMultiplier > 0, 'battleRules.ultimateDamageMultiplier must be > 0');
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -171,6 +181,7 @@ export function loadGameData(): GameDataBundle {
   const rarity = rarityJson as RarityData;
   const heroes = heroesJson as HeroesData;
   const stages = stagesJson as StagesData;
+  const battleRules = battleRulesJson as BattleRulesData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -178,7 +189,8 @@ export function loadGameData(): GameDataBundle {
   const rarityIds = validateRarity(rarity);
   const heroIds = validateHeroes(heroes, elementIds, roleIds, rarityIds);
   validateStages(stages, heroIds);
+  validateBattleRules(battleRules);
 
-  cachedBundle = { elements, combos, roles, rarity, heroes, stages };
+  cachedBundle = { elements, combos, roles, rarity, heroes, stages, battleRules };
   return cachedBundle;
 }

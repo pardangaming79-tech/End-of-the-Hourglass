@@ -155,6 +155,20 @@ export interface StagesData {
   chapters: ChapterDef[];
 }
 
+export interface BattleRulesData {
+  maxMana: number;
+  manaOnAttack: number;
+  manaOnHit: number;
+  baseAttackIntervalSeconds: number;
+  referenceSpeed: number;
+  minAttackIntervalSeconds: number;
+  ultimateDamageMultiplier: number;
+  supportAttackHealMultiplier: number;
+  supportUltimateHealMultiplier: number;
+  defMitigationConstant: number;
+  minDamage: number;
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -162,4 +176,5 @@ export interface GameDataBundle {
   rarity: RarityData;
   heroes: HeroesData;
   stages: StagesData;
+  battleRules: BattleRulesData;
 }

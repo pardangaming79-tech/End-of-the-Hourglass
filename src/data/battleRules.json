@@ -1,0 +1,13 @@
+{
+  "maxMana": 100,
+  "manaOnAttack": 10,
+  "manaOnHit": 5,
+  "baseAttackIntervalSeconds": 1.2,
+  "referenceSpeed": 100,
+  "minAttackIntervalSeconds": 0.4,
+  "ultimateDamageMultiplier": 1.85,
+  "supportAttackHealMultiplier": 0.85,
+  "supportUltimateHealMultiplier": 1.6,
+  "defMitigationConstant": 100,
+  "minDamage": 1
+}
