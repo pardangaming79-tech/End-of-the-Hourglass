@@ -2,19 +2,50 @@
   "name": "end-of-the-hourglass",
   "private": true,
   "version": "0.1.0",
+  "description": "End of the Hourglass - 2D RPG Auto-Battler Idle",
+  "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:web": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron . --dev\"",
+    "electron:build": "npm run build:web && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.endofhourglass.game",
+    "productName": "End of the Hourglass",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
   "dependencies": {
     "phaser": "^3.88.2"
   },
   "devDependencies": {
+    "concurrently": "^10.0.7",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
-    "vitest": "^5.1.2"
+    "vitest": "^4.1.2",
+    "wait-on": "^9.5.1"
   }
 }
