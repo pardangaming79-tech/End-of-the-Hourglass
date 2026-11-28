@@ -2,6 +2,7 @@ import battleRulesJson from './battleRules.json';
 import combosJson from './combos.json';
 import elementsJson from './elements.json';
 import heroesJson from './heroes.json';
+import powerConfigJson from './powerConfig.json';
 import rarityJson from './rarity.json';
 import rolesJson from './roles.json';
 import stagesJson from './stages.json';
@@ -12,6 +13,7 @@ import type {
   ElementsData,
   GameDataBundle,
   HeroesData,
+  PowerConfigData,
   RarityData,
   RarityId,
   RoleId,
@@ -164,6 +166,15 @@ function validateBattleRules(data: BattleRulesData): void {
   assert(data.ultimateDamageMultiplier > 0, 'battleRules.ultimateDamageMultiplier must be > 0');
 }
 
+function validatePowerConfig(data: PowerConfigData): void {
+  assert(data.hpWeight > 0, 'powerConfig.hpWeight must be > 0');
+  assert(data.atkWeight > 0, 'powerConfig.atkWeight must be > 0');
+  assert(data.defWeight > 0, 'powerConfig.defWeight must be > 0');
+  assert(data.speedWeight > 0, 'powerConfig.speedWeight must be > 0');
+  assert(data.upgradeBaseGoldCost >= 0, 'powerConfig.upgradeBaseGoldCost must be >= 0');
+  assert(data.upgradeBaseExpCost >= 0, 'powerConfig.upgradeBaseExpCost must be >= 0');
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -182,6 +193,7 @@ export function loadGameData(): GameDataBundle {
   const heroes = heroesJson as HeroesData;
   const stages = stagesJson as StagesData;
   const battleRules = battleRulesJson as BattleRulesData;
+  const powerConfig = powerConfigJson as PowerConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -190,7 +202,17 @@ export function loadGameData(): GameDataBundle {
   const heroIds = validateHeroes(heroes, elementIds, roleIds, rarityIds);
   validateStages(stages, heroIds);
   validateBattleRules(battleRules);
+  validatePowerConfig(powerConfig);
 
-  cachedBundle = { elements, combos, roles, rarity, heroes, stages, battleRules };
+  cachedBundle = {
+    elements,
+    combos,
+    roles,
+    rarity,
+    heroes,
+    stages,
+    battleRules,
+    powerConfig,
+  };
   return cachedBundle;
 }

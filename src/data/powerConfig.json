@@ -1,0 +1,13 @@
+{
+  "hpWeight": 0.2,
+  "atkWeight": 4,
+  "defWeight": 3,
+  "speedWeight": 2,
+  "skillBonusPerLevel": 35,
+  "gearBonusPerLevel": 25,
+  "levelStatGrowthPerLevel": 0.08,
+  "upgradeBaseGoldCost": 100,
+  "upgradeGoldCostPerLevel": 50,
+  "upgradeBaseExpCost": 50,
+  "upgradeExpCostPerLevel": 25
+}

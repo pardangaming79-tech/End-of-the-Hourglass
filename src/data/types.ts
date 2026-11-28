@@ -169,6 +169,20 @@ export interface BattleRulesData {
   minDamage: number;
 }
 
+export interface PowerConfigData {
+  hpWeight: number;
+  atkWeight: number;
+  defWeight: number;
+  speedWeight: number;
+  skillBonusPerLevel: number;
+  gearBonusPerLevel: number;
+  levelStatGrowthPerLevel: number;
+  upgradeBaseGoldCost: number;
+  upgradeGoldCostPerLevel: number;
+  upgradeBaseExpCost: number;
+  upgradeExpCostPerLevel: number;
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -177,4 +191,5 @@ export interface GameDataBundle {
   heroes: HeroesData;
   stages: StagesData;
   battleRules: BattleRulesData;
+  powerConfig: PowerConfigData;
 }
