@@ -1,30 +1,320 @@
+export const CURRENT_SAVE_VERSION = 2;
+const STORAGE_KEY = 'end_of_the_hourglass_save';
+const SAVE_CODE_PREFIX = 'EOTH1';
+
+export interface CurrenciesSave {
+  gold: number;
+  expMaterial: number;
+  gem: number;
+  gachaTicket: number;
+}
+
+export interface OwnedHeroSave {
+  heroId: string;
+  level: number;
+  skillLevel: number;
+  fragments: number;
+}
+
+export interface FormationSlotSave {
+  heroId: string;
+  slot: number;
+}
+
+export interface StageProgressSave {
+  highestClearedStageId: string | null;
+  clearedStageIds: string[];
+}
+
 export interface SaveData {
   version: number;
+  playerLevel: number;
+  playerExp: number;
+  currencies: CurrenciesSave;
+  heroes: OwnedHeroSave[];
+  formation: FormationSlotSave[];
+  stageProgress: StageProgressSave;
+  lastOnlineAt: number;
   updatedAt: number;
 }
 
-const STORAGE_KEY = 'end_of_the_hourglass_save';
-
-export function createDefaultSave(): SaveData {
+export function createDefaultSave(now: number = Date.now()): SaveData {
   return {
-    version: 1,
-    updatedAt: Date.now(),
+    version: CURRENT_SAVE_VERSION,
+    playerLevel: 1,
+    playerExp: 0,
+    currencies: {
+      gold: 500,
+      expMaterial: 200,
+      gem: 300,
+      gachaTicket: 5,
+    },
+    heroes: [
+      { heroId: 'ignis_warden', level: 1, skillLevel: 1, fragments: 0 },
+      { heroId: 'tide_vanguard', level: 1, skillLevel: 1, fragments: 0 },
+      { heroId: 'thorn_reaper', level: 1, skillLevel: 1, fragments: 0 },
+      { heroId: 'spark_deadeye', level: 1, skillLevel: 1, fragments: 0 },
+      { heroId: 'sylva_support', level: 1, skillLevel: 1, fragments: 0 },
+    ],
+    formation: [
+      { heroId: 'ignis_warden', slot: 0 },
+      { heroId: 'tide_vanguard', slot: 1 },
+      { heroId: 'thorn_reaper', slot: 2 },
+      { heroId: 'spark_deadeye', slot: 3 },
+      { heroId: 'sylva_support', slot: 4 },
+    ],
+    stageProgress: {
+      highestClearedStageId: null,
+      clearedStageIds: [],
+    },
+    lastOnlineAt: now,
+    updatedAt: now,
   };
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1;
+}
+
+/**
+ * Migrates older save schemas to CURRENT_SAVE_VERSION.
+ */
+export function migrateSaveData(raw: unknown): SaveData {
+  if (!isPlainObject(raw)) {
+    throw new Error('Format data save tidak valid.');
+  }
+
+  const version = raw.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new Error('Versi skema save tidak valid.');
+  }
+  if (version > CURRENT_SAVE_VERSION) {
+    throw new Error(`Versi skema save (${version}) lebih baru dari versi aplikasi.`);
+  }
+
+  if (version === 1) {
+    const timestamp =
+      typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
+        ? raw.updatedAt
+        : Date.now();
+    return createDefaultSave(timestamp);
+  }
+
+  const candidate = raw as unknown as SaveData;
+  validateSaveData(candidate);
+  return candidate;
+}
+
+/**
+ * Validates all required fields and invariants of a v2 SaveData object.
+ */
+export function validateSaveData(data: unknown): asserts data is SaveData {
+  if (!isPlainObject(data)) {
+    throw new Error('Save data harus berupa objek.');
+  }
+
+  if (data.version !== CURRENT_SAVE_VERSION) {
+    throw new Error(`Versi save tidak sesuai (${String(data.version)}).`);
+  }
+  if (!isPositiveInt(data.playerLevel)) {
+    throw new Error('playerLevel tidak valid.');
+  }
+  if (!isNonNegativeInt(data.playerExp)) {
+    throw new Error('playerExp tidak valid.');
+  }
+  if (!isPositiveInt(data.lastOnlineAt) || !isPositiveInt(data.updatedAt)) {
+    throw new Error('Timestamp save tidak valid.');
+  }
+
+  if (!isPlainObject(data.currencies)) {
+    throw new Error('Data mata uang tidak valid.');
+  }
+  const { gold, expMaterial, gem, gachaTicket } = data.currencies;
+  if (
+    !isNonNegativeInt(gold) ||
+    !isNonNegativeInt(expMaterial) ||
+    !isNonNegativeInt(gem) ||
+    !isNonNegativeInt(gachaTicket)
+  ) {
+    throw new Error('Nilai mata uang harus berupa angka >= 0.');
+  }
+
+  if (!Array.isArray(data.heroes)) {
+    throw new Error('Koleksi hero harus berupa array.');
+  }
+  const ownedIds = new Set<string>();
+  for (const h of data.heroes) {
+    if (
+      !isPlainObject(h) ||
+      typeof h.heroId !== 'string' ||
+      h.heroId.length === 0 ||
+      !isPositiveInt(h.level) ||
+      !isPositiveInt(h.skillLevel) ||
+      !isNonNegativeInt(h.fragments)
+    ) {
+      throw new Error('Entri hero pada save tidak valid.');
+    }
+    if (ownedIds.has(h.heroId)) {
+      throw new Error(`Duplikat heroId "${h.heroId}" pada save.`);
+    }
+    ownedIds.add(h.heroId);
+  }
+
+  if (!Array.isArray(data.formation) || data.formation.length > 5) {
+    throw new Error('Formasi tim tidak valid (maksimal 5 slot).');
+  }
+  const usedSlots = new Set<number>();
+  for (const f of data.formation) {
+    if (
+      !isPlainObject(f) ||
+      typeof f.heroId !== 'string' ||
+      typeof f.slot !== 'number' ||
+      !Number.isInteger(f.slot) ||
+      f.slot < 0 ||
+      f.slot > 4
+    ) {
+      throw new Error('Slot formasi pada save tidak valid.');
+    }
+    if (usedSlots.has(f.slot)) {
+      throw new Error(`Duplikat slot formasi ${f.slot}.`);
+    }
+    usedSlots.add(f.slot);
+  }
+
+  if (!isPlainObject(data.stageProgress)) {
+    throw new Error('Data progres stage tidak valid.');
+  }
+  const { highestClearedStageId, clearedStageIds } = data.stageProgress;
+  if (
+    highestClearedStageId !== null &&
+    typeof highestClearedStageId !== 'string'
+  ) {
+    throw new Error('highestClearedStageId tidak valid.');
+  }
+  if (
+    !Array.isArray(clearedStageIds) ||
+    !clearedStageIds.every((id) => typeof id === 'string' && id.length > 0)
+  ) {
+    throw new Error('clearedStageIds tidak valid.');
+  }
+}
+
+/**
+ * Computes an 8-character FNV-1a 32-bit hex checksum for a string.
+ */
+export function computeChecksum(payload: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function encodeBase64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function decodeBase64Utf8(base64: string): string {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Exports SaveData into a checksum-protected base64 Save Code:
+ * `EOTH1.<base64>.<checksum>`
+ */
+export function exportSaveCode(data: SaveData): string {
+  validateSaveData(data);
+  const json = JSON.stringify(data);
+  const encoded = encodeBase64Utf8(json);
+  const checksum = computeChecksum(encoded);
+  return `${SAVE_CODE_PREFIX}.${encoded}.${checksum}`;
+}
+
+/**
+ * Imports and validates a Save Code, verifying format, checksum, and schema.
+ */
+export function importSaveCode(code: string): SaveData {
+  const trimmed = code.trim();
+  const parts = trimmed.split('.');
+  if (parts.length !== 3 || parts[0] !== SAVE_CODE_PREFIX) {
+    throw new Error('Format Save Code tidak dikenali.');
+  }
+
+  const [, encoded, checksum] = parts;
+  if (!encoded || !/^[0-9a-f]{8}$/i.test(checksum)) {
+    throw new Error('Struktur Save Code tidak lengkap.');
+  }
+
+  const expectedChecksum = computeChecksum(encoded);
+  if (checksum.toLowerCase() !== expectedChecksum) {
+    throw new Error('Checksum Save Code tidak valid (kode rusak atau dimodifikasi).');
+  }
+
+  let parsed: unknown;
+  try {
+    const json = decodeBase64Utf8(encoded);
+    parsed = JSON.parse(json);
+  } catch {
+    throw new Error('Gagal mendekode payload Save Code.');
+  }
+
+  return migrateSaveData(parsed);
 }
 
 export function loadSave(): SaveData {
   try {
+    if (typeof localStorage === 'undefined') {
+      return createDefaultSave();
+    }
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultSave();
-    return JSON.parse(raw) as SaveData;
+    if (!raw) {
+      return createDefaultSave();
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    return migrateSaveData(parsed);
   } catch {
     return createDefaultSave();
   }
 }
 
-export function saveProgress(data: SaveData): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ ...data, updatedAt: Date.now() }),
-  );
+export function saveProgress(data: SaveData): SaveData {
+  const now = Date.now();
+  const updated: SaveData = {
+    ...data,
+    version: CURRENT_SAVE_VERSION,
+    lastOnlineAt: now,
+    updatedAt: now,
+  };
+  validateSaveData(updated);
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function resetSave(): SaveData {
+  const fresh = createDefaultSave();
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+  }
+  return fresh;
 }

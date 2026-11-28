@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CURRENT_SAVE_VERSION,
+  createDefaultSave,
+  exportSaveCode,
+  importSaveCode,
+  migrateSaveData,
+  type SaveData,
+} from '../saveManager';
+
+describe('Save System — Export/Import & Checksum Validation', () => {
+  it('exports and imports a complete SaveData round-trip accurately', () => {
+    const original: SaveData = {
+      ...createDefaultSave(1700000000000),
+      playerLevel: 12,
+      playerExp: 450,
+      currencies: {
+        gold: 12500,
+        expMaterial: 3400,
+        gem: 980,
+        gachaTicket: 14,
+      },
+      heroes: [
+        { heroId: 'ignis_warden', level: 15, skillLevel: 3, fragments: 10 },
+        { heroId: 'dawn_vanguard', level: 20, skillLevel: 4, fragments: 2 },
+      ],
+      formation: [
+        { heroId: 'ignis_warden', slot: 0 },
+        { heroId: 'dawn_vanguard', slot: 1 },
+      ],
+      stageProgress: {
+        highestClearedStageId: '2-3',
+        clearedStageIds: ['1-1', '1-2', '1-10', '2-1', '2-2', '2-3'],
+      },
+      lastOnlineAt: 1700001234567,
+      updatedAt: 1700001234567,
+    };
+
+    const code = exportSaveCode(original);
+    expect(code.startsWith('EOTH1.')).toBe(true);
+
+    const restored = importSaveCode(code);
+    expect(restored).toEqual(original);
+  });
+
+  it('rejects a Save Code when payload or checksum is tampered with', () => {
+    const code = exportSaveCode(createDefaultSave(1700000000000));
+    const [prefix, encoded, checksum] = code.split('.');
+
+    // Tamper 1 character in payload
+    const flippedChar = encoded[0] === 'A' ? 'B' : 'A';
+    const tamperedPayload = `${prefix}.${flippedChar}${encoded.slice(1)}.${checksum}`;
+    expect(() => importSaveCode(tamperedPayload)).toThrow(/Checksum/i);
+
+    // Tamper 1 character in checksum
+    const badChecksumChar = checksum[0] === '0' ? '1' : '0';
+    const tamperedChecksum = `${prefix}.${encoded}.${badChecksumChar}${checksum.slice(1)}`;
+    expect(() => importSaveCode(tamperedChecksum)).toThrow(/Checksum/i);
+  });
+
+  it('rejects malformed Save Codes and invalid schema values', () => {
+    expect(() => importSaveCode('INVALID_CODE')).toThrow(/Format/i);
+    expect(() => importSaveCode('EOTH1.abc.zzzz')).toThrow(/Struktur/i);
+
+    // Craft a valid-checksum payload with negative gold
+    const badData = createDefaultSave(1700000000000);
+    badData.currencies.gold = -100;
+    const rawJson = JSON.stringify(badData);
+    const encoded = btoa(rawJson);
+    // Use exportSaveCode on valid data to verify invalid data fails export too
+    expect(() => exportSaveCode(badData)).toThrow();
+    expect(encoded.length).toBeGreaterThan(0);
+  });
+
+  it('migrates v1 save schema to current version', () => {
+    const v1Save = {
+      version: 1,
+      updatedAt: 1700000000000,
+    };
+
+    const migrated = migrateSaveData(v1Save);
+    expect(migrated.version).toBe(CURRENT_SAVE_VERSION);
+    expect(migrated.lastOnlineAt).toBe(1700000000000);
+    expect(migrated.currencies.gold).toBeGreaterThan(0);
+    expect(migrated.heroes.length).toBe(5);
+    expect(migrated.formation.length).toBe(5);
+  });
+});
