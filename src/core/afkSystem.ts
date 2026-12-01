@@ -3,9 +3,11 @@ import type { SaveData } from '../save/saveManager';
 import { getAllStagesInOrder } from './campaignProgress';
 import { getLocalDateKey } from './shopSystem';
 
+export type AfkChestPhase = 1 | 2 | 3 | 4;
+
 export interface AfkRates {
   goldPerHour: number;
-  expPerHour: number;
+  gemPerHour: number;
   stageProgressCount: number;
   highestStageLabel: string;
 }
@@ -16,8 +18,18 @@ export interface AfkPreview {
   clampedSeconds: number;
   maxSeconds: number;
   isCapped: boolean;
+  phase: AfkChestPhase;
   goldEarned: number;
-  expEarned: number;
+  gemEarned: number;
+}
+
+/**
+ * Returns the visual chest phase (1..4), advancing every 3 hours of AFK time:
+ * Phase 1: 0-3j, Phase 2: 3-6j, Phase 3: 6-9j, Phase 4: 9-12j.
+ */
+export function getAfkChestPhase(clampedSeconds: number): AfkChestPhase {
+  const idx = Math.floor(Math.max(0, clampedSeconds) / (3 * 3600)) + 1;
+  return Math.min(4, Math.max(1, idx)) as AfkChestPhase;
 }
 
 export function getAfkRates(save: SaveData, data: GameDataBundle): AfkRates {
@@ -29,7 +41,7 @@ export function getAfkRates(save: SaveData, data: GameDataBundle): AfkRates {
 
   return {
     goldPerHour: cfg.baseGoldPerHour + stageProgressCount * cfg.goldPerHourPerStage,
-    expPerHour: cfg.baseExpPerHour + stageProgressCount * cfg.expPerHourPerStage,
+    gemPerHour: 4 + Math.floor(stageProgressCount * 0.5),
     stageProgressCount,
     highestStageLabel: highestId ?? 'Belum ada (Dasar)',
   };
@@ -58,8 +70,9 @@ export function calculateAfkPreview(
     clampedSeconds,
     maxSeconds,
     isCapped: rawElapsedSeconds >= maxSeconds,
+    phase: getAfkChestPhase(clampedSeconds),
     goldEarned: Math.floor(rates.goldPerHour * hours),
-    expEarned: Math.floor(rates.expPerHour * hours),
+    gemEarned: Math.floor(rates.gemPerHour * hours),
   };
 }
 
@@ -76,7 +89,7 @@ export function formatAfkDuration(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
-  return `${hrs}j ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}d`;
+  return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
 }
 
 export type AfkClaimResult =
@@ -85,7 +98,7 @@ export type AfkClaimResult =
       save: SaveData;
       durationSeconds: number;
       goldEarned: number;
-      expEarned: number;
+      gemEarned: number;
     }
   | {
       ok: false;
@@ -101,7 +114,7 @@ export function claimAfkChest(
   if (preview.clampedSeconds < data.afkConfig.minClaimSeconds) {
     return {
       ok: false,
-      reason: `Reward belum cukup (minimal ${data.afkConfig.minClaimSeconds} detik).`,
+      reason: `Not enough AFK time yet (min ${data.afkConfig.minClaimSeconds}s).`,
     };
   }
 
@@ -110,12 +123,12 @@ export function claimAfkChest(
   const prevQbCount =
     prevQbDate === todayKey ? (save.afkChest?.quickBattleCount ?? 0) : 0;
 
-  const nextSave: SaveData = {
+  const updatedSave: SaveData = {
     ...save,
     currencies: {
       ...save.currencies,
       gold: save.currencies.gold + preview.goldEarned,
-      expMaterial: save.currencies.expMaterial + preview.expEarned,
+      gem: save.currencies.gem + preview.gemEarned,
     },
     afkChest: {
       lastClaimedAt: now,
@@ -126,10 +139,10 @@ export function claimAfkChest(
 
   return {
     ok: true,
-    save: nextSave,
+    save: updatedSave,
     durationSeconds: preview.clampedSeconds,
     goldEarned: preview.goldEarned,
-    expEarned: preview.expEarned,
+    gemEarned: preview.gemEarned,
   };
 }
 
@@ -170,20 +183,19 @@ export function claimQuickBattle(
 
   const rates = getAfkRates(save, data);
   const goldEarned = Math.floor(rates.goldPerHour * cfg.quickBattleHours);
-  const expEarned = Math.floor(rates.expPerHour * cfg.quickBattleHours);
+  const gemEarned = Math.floor(rates.gemPerHour * cfg.quickBattleHours);
 
   const prevCount =
     save.afkChest?.quickBattleDate === todayKey
       ? save.afkChest.quickBattleCount
       : 0;
 
-  const nextSave: SaveData = {
+  const updatedSave: SaveData = {
     ...save,
     currencies: {
       ...save.currencies,
       gold: save.currencies.gold + goldEarned,
-      expMaterial: save.currencies.expMaterial + expEarned,
-      gem: save.currencies.gem - cfg.quickBattleGemCost,
+      gem: save.currencies.gem - cfg.quickBattleGemCost + gemEarned,
     },
     afkChest: {
       lastClaimedAt: getAfkLastClaimedAt(save),
@@ -194,9 +206,9 @@ export function claimQuickBattle(
 
   return {
     ok: true,
-    save: nextSave,
+    save: updatedSave,
     durationSeconds: cfg.quickBattleHours * 3600,
     goldEarned,
-    expEarned,
+    gemEarned,
   };
 }

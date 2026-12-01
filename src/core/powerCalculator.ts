@@ -94,8 +94,7 @@ export function getHeroUpgradeCost(
   const cfg = data.powerConfig;
   return {
     gold: cfg.upgradeBaseGoldCost + (currentLevel - 1) * cfg.upgradeGoldCostPerLevel,
-    expMaterial:
-      cfg.upgradeBaseExpCost + (currentLevel - 1) * cfg.upgradeExpCostPerLevel,
+    expMaterial: 0,
   };
 }
 
@@ -126,12 +125,6 @@ export function upgradeHeroLevel(
   if (save.currencies.gold < cost.gold) {
     return { ok: false, reason: `Gold tidak cukup (butuh ${cost.gold}).` };
   }
-  if (save.currencies.expMaterial < cost.expMaterial) {
-    return {
-      ok: false,
-      reason: `EXP Material tidak cukup (butuh ${cost.expMaterial}).`,
-    };
-  }
 
   const updatedHeroes = save.heroes.map((h, idx) =>
     idx === heroIdx ? { ...h, level: h.level + 1 } : h,
@@ -142,7 +135,6 @@ export function upgradeHeroLevel(
     currencies: {
       ...save.currencies,
       gold: save.currencies.gold - cost.gold,
-      expMaterial: save.currencies.expMaterial - cost.expMaterial,
     },
     heroes: updatedHeroes,
   };
@@ -150,6 +142,79 @@ export function upgradeHeroLevel(
   return { ok: true, save: nextSave, newLevel: owned.level + 1, cost };
 }
 
+export interface PlayerLevelUpReward {
+  gold: number;
+  gem: number;
+}
+
+/**
+ * Computes smooth, level-scaled rewards when reaching `newLevel` (Lv.2+):
+ * Lv.2 grants 1,000 Gold and 100 Gem, increasing gradually each level.
+ */
+export function getPlayerLevelUpReward(newLevel: number): PlayerLevelUpReward {
+  const step = Math.max(0, newLevel - 2);
+  return {
+    gold: 1000 + step * 500,
+    gem: 100 + step * 50,
+  };
+}
+
+export interface PlayerExpResult {
+  save: SaveData;
+  levelsGained: number;
+  newLevel: number;
+  rewardsEarned: PlayerLevelUpReward;
+}
+
+/**
+ * Adds EXP to the player account, handling multi-level ups and granting
+ * level-scaled Gold and Gem rewards for each level gained.
+ */
+export function addPlayerExp(save: SaveData, expAmount: number): PlayerExpResult {
+  const added = Math.max(0, Math.floor(expAmount));
+  let level = save.playerLevel;
+  let exp = save.playerExp + added;
+  let levelsGained = 0;
+  let goldBonus = 0;
+  let gemBonus = 0;
+
+  while (exp >= getRequiredExpForLevel(level)) {
+    exp -= getRequiredExpForLevel(level);
+    level += 1;
+    levelsGained += 1;
+    const reward = getPlayerLevelUpReward(level);
+    goldBonus += reward.gold;
+    gemBonus += reward.gem;
+  }
+
+  const rewardsEarned: PlayerLevelUpReward = {
+    gold: goldBonus,
+    gem: gemBonus,
+  };
+
+  const nextSave: SaveData = {
+    ...save,
+    playerLevel: level,
+    playerExp: exp,
+    currencies: {
+      ...save.currencies,
+      gold: save.currencies.gold + rewardsEarned.gold,
+      gem: save.currencies.gem + rewardsEarned.gem,
+    },
+  };
+
+  return {
+    save: nextSave,
+    levelsGained,
+    newLevel: level,
+    rewardsEarned,
+  };
+}
+
 export function getRequiredExpForLevel(level: number): number {
-  return 100 + (level - 1) * 50;
+  if (level <= 14) {
+    return 100 + (level - 1) * 60;
+  }
+  const over = level - 14;
+  return 880 + over * 180 + over * over * 12;
 }

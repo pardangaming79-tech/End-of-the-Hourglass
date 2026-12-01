@@ -2,6 +2,7 @@ import type { DropGearDef, GameDataBundle, StageDef } from '../data/types';
 import type { SaveData } from '../save/saveManager';
 import type { BattleUnitInput } from './battleEngine';
 import { heroToBattleUnit } from './battleFactory';
+import { addPlayerExp, type PlayerExpResult } from './powerCalculator';
 
 export function getAllStagesInOrder(data: GameDataBundle): StageDef[] {
   return data.stages.chapters.flatMap((c) => c.stages);
@@ -55,6 +56,7 @@ export interface StageVictoryOutcome {
   droppedGear?: DropGearDef;
   droppedFragment?: { heroId: string; heroName: string; amount: number };
   unlockedNextStage?: StageDef;
+  playerLevelUp?: PlayerExpResult;
 }
 
 /**
@@ -146,12 +148,11 @@ export function applyStageVictoryRewards(
       ? orderedCleared[orderedCleared.length - 1]
       : save.stageProgress.highestClearedStageId;
 
-  const nextSave: SaveData = {
+  const baseSave: SaveData = {
     ...save,
     currencies: {
       ...save.currencies,
       gold: save.currencies.gold + goldEarned,
-      expMaterial: save.currencies.expMaterial + expEarned,
       gem: save.currencies.gem + gemEarned,
     },
     heroes: nextHeroes,
@@ -162,15 +163,17 @@ export function applyStageVictoryRewards(
     },
   };
 
+  const expResult = addPlayerExp(baseSave, expEarned);
   const nextStage = getNextStage(stage.id, data);
   return {
-    save: nextSave,
+    save: expResult.save,
     goldEarned,
     expEarned,
     gemEarned,
     droppedGear,
     droppedFragment,
     unlockedNextStage: isFirstClear ? nextStage : undefined,
+    playerLevelUp: expResult.levelsGained > 0 ? expResult : undefined,
   };
 }
 

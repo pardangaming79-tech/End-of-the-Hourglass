@@ -7,6 +7,8 @@ import { calculateTeamPower } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
 import type { GameDataBundle, StageDef } from '../data/types';
 import { loadSave, type SaveData } from '../save/saveManager';
+import { createBottomNavBar } from '../ui/SceneNav';
+import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 
 export class CampaignScene extends Phaser.Scene {
   private saveData!: SaveData;
@@ -30,6 +32,7 @@ export class CampaignScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.rebuildUI();
+    createBottomNavBar(this, 'Campaign');
   }
 
   private rebuildUI(): void {
@@ -45,24 +48,22 @@ export class CampaignScene extends Phaser.Scene {
   }
 
   private renderTopBar(root: Phaser.GameObjects.Container): void {
-    const bg = this.add
-      .rectangle(GAME_WIDTH / 2, 32, GAME_WIDTH, 64, 0x0b101c, 0.95)
-      .setStrokeStyle(1, 0x2b3654);
-    root.add(bg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 32, GAME_WIDTH + 4, 64, {
+      fill: 0x0e1118,
+      fillAlpha: 0.96,
+      shadeColor: 0x07090d,
+      borderColor: 0x454f66,
+      radius: 0,
+      shadow: false,
+      container: root,
+    });
 
-    const backBtn = this.add
-      .rectangle(76, 32, 112, 38, 0x253252)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
-    const backLbl = this.add
-      .text(76, 32, '← Lobby', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-    backBtn.on('pointerdown', () => this.scene.start(SceneKey.Lobby));
+    createRpgButton(this, 76, 32, 112, 38, '← Lobby', {
+      variant: 'neutral',
+      fontSize: '15px',
+      container: root,
+      onClick: () => this.scene.start(SceneKey.Lobby),
+    });
 
     const title = this.add
       .text(164, 32, 'Campaign', {
@@ -83,7 +84,7 @@ export class CampaignScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5);
 
-    root.add([backBtn, backLbl, title, powerTxt]);
+    root.add([title, powerTxt]);
   }
 
   private renderChapterTabs(root: Phaser.GameObjects.Container): void {
@@ -98,26 +99,16 @@ export class CampaignScene extends Phaser.Scene {
       const y = 98;
       const active = ch.chapter === this.selectedChapter;
 
-      const btn = this.add
-        .rectangle(x, y, tabW, 44, active ? 0x3b5bdb : 0x1a243b)
-        .setStrokeStyle(2, active ? 0xffd166 : 0x334155)
-        .setInteractive({ useHandCursor: true });
-
-      const lbl = this.add
-        .text(x, y, `Ch.${ch.chapter}: ${ch.nama}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '15px',
-          fontStyle: 'bold',
-          color: active ? '#ffffff' : '#cbd5e1',
-        })
-        .setOrigin(0.5);
-
-      btn.on('pointerdown', () => {
-        this.selectedChapter = ch.chapter;
-        this.rebuildUI();
+      createRpgButton(this, x, y, tabW, 44, `Ch.${ch.chapter}: ${ch.nama}`, {
+        variant: active ? 'gold' : 'neutral',
+        fontSize: '15px',
+        radius: 10,
+        container: root,
+        onClick: () => {
+          this.selectedChapter = ch.chapter;
+          this.rebuildUI();
+        },
       });
-
-      root.add([btn, lbl]);
     });
   }
 
@@ -127,20 +118,23 @@ export class CampaignScene extends Phaser.Scene {
     );
     if (!chapter) return;
 
-    const mapBg = this.add
-      .rectangle(GAME_WIDTH / 2, 418, GAME_WIDTH - 64, 540, 0x151e33, 0.95)
-      .setStrokeStyle(1.5, 0x2b3654);
-    root.add(mapBg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 394, GAME_WIDTH - 64, 468, {
+      fill: 0x141822,
+      borderColor: 0x454f66,
+      radius: 14,
+      corners: true,
+      container: root,
+    });
 
     const clearedSet = new Set(this.saveData.stageProgress.clearedStageIds);
     const cols = 5;
     const nodeW = 204;
-    const nodeH = 176;
+    const nodeH = 164;
     const gapX = 32;
-    const gapY = 72;
+    const gapY = 44;
     const totalW = cols * nodeW + (cols - 1) * gapX;
     const startX = (GAME_WIDTH - totalW) / 2 + nodeW / 2;
-    const startY = 274;
+    const startY = 258;
 
     const positions = chapter.stages.map((_, idx) => {
       const row = Math.floor(idx / cols);
@@ -166,13 +160,6 @@ export class CampaignScene extends Phaser.Scene {
       const unlocked = isStageUnlocked(stage.id, this.saveData, this.gameData);
       const cleared = clearedSet.has(stage.id);
 
-      const fillColor = !unlocked
-        ? 0x182032
-        : stage.isBoss
-          ? 0x3b1d2e
-          : cleared
-            ? 0x1a3833
-            : 0x1e2c4a;
       const strokeColor = !unlocked
         ? 0x334155
         : stage.isBoss
@@ -181,10 +168,16 @@ export class CampaignScene extends Phaser.Scene {
             ? 0x06d6a0
             : 0xffd166;
 
-      const card = this.add
-        .rectangle(x, y, nodeW, nodeH, fillColor)
-        .setStrokeStyle(2, strokeColor);
+      drawRpgPanel(this, x, y, nodeW, nodeH, {
+        fill: !unlocked ? 0x12151e : stage.isBoss ? 0x291720 : 0x181d2b,
+        borderColor: strokeColor,
+        borderWidth: 2,
+        radius: 12,
+        corners: unlocked,
+        container: root,
+      });
 
+      const card = this.add.rectangle(x, y, nodeW, nodeH, 0x000000, 0);
       if (unlocked) {
         card.setInteractive({ useHandCursor: true });
         card.on('pointerdown', () => this.openPrepModal(stage));
@@ -245,9 +238,13 @@ export class CampaignScene extends Phaser.Scene {
     const backdrop = this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.78)
       .setInteractive();
-    const panel = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 620, 420, 0x162038)
-      .setStrokeStyle(2.5, stage.isBoss ? 0xef476f : 0xffd166);
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 620, 420, {
+      fill: 0x161b26,
+      borderColor: stage.isBoss ? 0xb3525b : 0xc99a49,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
 
     const title = this.add
       .text(
@@ -365,42 +362,6 @@ export class CampaignScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    const enterBtn = this.add
-      .rectangle(GAME_WIDTH / 2 - 110, GAME_HEIGHT / 2 + 145, 196, 48, 0x059669)
-      .setStrokeStyle(2, 0x6ee7b7)
-      .setInteractive({ useHandCursor: true });
-    const enterLbl = this.add
-      .text(GAME_WIDTH / 2 - 110, GAME_HEIGHT / 2 + 145, 'Mulai Battle', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    const closeBtn = this.add
-      .rectangle(GAME_WIDTH / 2 + 110, GAME_HEIGHT / 2 + 145, 160, 48, 0x334155)
-      .setStrokeStyle(1.5, 0x64748b)
-      .setInteractive({ useHandCursor: true });
-    const closeLbl = this.add
-      .text(GAME_WIDTH / 2 + 110, GAME_HEIGHT / 2 + 145, 'Batal', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    enterBtn.on('pointerdown', () => {
-      if (stage.isBoss) {
-        this.openBossPreBattleDialogue(stage);
-      } else {
-        this.scene.start(SceneKey.Battle, { stageId: stage.id });
-      }
-    });
-
-    closeBtn.on('pointerdown', () => this.closeModal());
-
     container.add([
       backdrop,
       panel,
@@ -410,11 +371,43 @@ export class CampaignScene extends Phaser.Scene {
       enemyBox,
       rewardTxt,
       mechanicTxt,
-      enterBtn,
-      enterLbl,
-      closeBtn,
-      closeLbl,
     ]);
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 - 110,
+      GAME_HEIGHT / 2 + 145,
+      196,
+      48,
+      'Mulai Battle',
+      {
+        variant: 'success',
+        fontSize: '16px',
+        container,
+        onClick: () => {
+          if (stage.isBoss) {
+            this.openBossPreBattleDialogue(stage);
+          } else {
+            this.scene.start(SceneKey.Battle, { stageId: stage.id });
+          }
+        },
+      },
+    );
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 + 110,
+      GAME_HEIGHT / 2 + 145,
+      160,
+      48,
+      'Batal',
+      {
+        variant: 'neutral',
+        fontSize: '16px',
+        container,
+        onClick: () => this.closeModal(),
+      },
+    );
   }
 
   private openBossPreBattleDialogue(stage: StageDef): void {
@@ -426,9 +419,13 @@ export class CampaignScene extends Phaser.Scene {
     const backdrop = this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.85)
       .setInteractive();
-    const box = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 60, 760, 240, 0x162038)
-      .setStrokeStyle(2.5, 0xef476f);
+    const box = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 60, 760, 240, {
+      fill: 0x161b26,
+      borderColor: 0xb3525b,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
 
     const speaker = this.add
       .text(GAME_WIDTH / 2 - 340, GAME_HEIGHT / 2 - 28, `${stage.nama} [DRAFT]`, {
@@ -453,24 +450,24 @@ export class CampaignScene extends Phaser.Scene {
       )
       .setOrigin(0, 0.5);
 
-    const nextBtn = this.add
-      .rectangle(GAME_WIDTH / 2 + 230, GAME_HEIGHT / 2 + 126, 210, 44, 0xc92a2a)
-      .setStrokeStyle(2, 0xffd166)
-      .setInteractive({ useHandCursor: true });
-    const nextLbl = this.add
-      .text(GAME_WIDTH / 2 + 230, GAME_HEIGHT / 2 + 126, 'Lanjut ke Battle →', {
-        fontFamily: 'system-ui, sans-serif',
+    container.add([backdrop, box, speaker, line]);
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 + 230,
+      GAME_HEIGHT / 2 + 126,
+      210,
+      44,
+      'Lanjut ke Battle →',
+      {
+        variant: 'danger',
         fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    nextBtn.on('pointerdown', () => {
-      this.scene.start(SceneKey.Battle, { stageId: stage.id });
-    });
-
-    container.add([backdrop, box, speaker, line, nextBtn, nextLbl]);
+        container,
+        onClick: () => {
+          this.scene.start(SceneKey.Battle, { stageId: stage.id });
+        },
+      },
+    );
   }
 
   private closeModal(): void {

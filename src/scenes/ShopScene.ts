@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { createBottomNavBar } from '../ui/SceneNav';
+import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 import {
   buyDailyShopItem,
   buyRegularShopItem,
@@ -35,6 +37,7 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.rebuildUI();
+    createBottomNavBar(this, 'Shop');
   }
 
   private rebuildUI(): void {
@@ -54,24 +57,22 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private renderTopBar(root: Phaser.GameObjects.Container): void {
-    const bg = this.add
-      .rectangle(GAME_WIDTH / 2, 32, GAME_WIDTH, 64, 0x0b101c, 0.95)
-      .setStrokeStyle(1, 0x2b3654);
-    root.add(bg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 32, GAME_WIDTH + 4, 64, {
+      fill: 0x0e1118,
+      fillAlpha: 0.96,
+      shadeColor: 0x07090d,
+      borderColor: 0x454f66,
+      radius: 0,
+      shadow: false,
+      container: root,
+    });
 
-    const backBtn = this.add
-      .rectangle(76, 32, 112, 38, 0x253252)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
-    const backLbl = this.add
-      .text(76, 32, '← Lobby', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-    backBtn.on('pointerdown', () => this.scene.start(SceneKey.Lobby));
+    createRpgButton(this, 76, 32, 112, 38, '← Lobby', {
+      variant: 'neutral',
+      fontSize: '15px',
+      container: root,
+      onClick: () => this.scene.start(SceneKey.Lobby),
+    });
 
     const title = this.add
       .text(164, 32, 'Shop', {
@@ -82,39 +83,84 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5);
 
-    const goldTxt = this.add
-      .text(760, 32, `Gold: ${this.saveData.currencies.gold.toLocaleString('id-ID')}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5);
+    const goldItems: Phaser.GameObjects.GameObject[] = [];
+    if (this.textures.exists('gold-icon')) {
+      const goldIcon = this.add.image(725, 31, 'gold-icon').setDisplaySize(26, 26);
+      const goldTxt = this.add
+        .text(744, 32, this.saveData.currencies.gold.toLocaleString('id-ID'), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+        })
+        .setOrigin(0, 0.5);
+      goldItems.push(goldIcon, goldTxt);
+    } else {
+      const goldTxt = this.add
+        .text(760, 32, `Gold: ${this.saveData.currencies.gold.toLocaleString('id-ID')}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+        })
+        .setOrigin(0.5);
+      goldItems.push(goldTxt);
+    }
 
-    const gemTxt = this.add
-      .text(940, 32, `Gem: ${this.saveData.currencies.gem.toLocaleString('id-ID')}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#a78bfa',
-      })
-      .setOrigin(0.5);
+    const gemItems: Phaser.GameObjects.GameObject[] = [];
+    if (this.textures.exists('gem-icon')) {
+      const gemIcon = this.add.image(915, 32, 'gem-icon').setDisplaySize(28, 28);
+      const gemTxt = this.add
+        .text(935, 32, this.saveData.currencies.gem.toLocaleString('id-ID'), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#a78bfa',
+        })
+        .setOrigin(0, 0.5);
+      gemItems.push(gemIcon, gemTxt);
+    } else {
+      const gemTxt = this.add
+        .text(940, 32, `Gem: ${this.saveData.currencies.gem.toLocaleString('id-ID')}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#a78bfa',
+        })
+        .setOrigin(0.5);
+      gemItems.push(gemTxt);
+    }
 
-    const ticketTxt = this.add
-      .text(
-        1120,
-        32,
-        `Ticket: ${this.saveData.currencies.gachaTicket.toLocaleString('id-ID')}`,
-        {
+    const ticketItems: Phaser.GameObjects.GameObject[] = [];
+    if (this.textures.exists('ticket-icon')) {
+      const ticketIcon = this.add.image(1095, 32, 'ticket-icon').setDisplaySize(28, 28);
+      const ticketTxt = this.add
+        .text(1115, 32, this.saveData.currencies.gachaTicket.toLocaleString('id-ID'), {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '15px',
           fontStyle: 'bold',
           color: '#38bdf8',
-        },
-      )
-      .setOrigin(0.5);
+        })
+        .setOrigin(0, 0.5);
+      ticketItems.push(ticketIcon, ticketTxt);
+    } else {
+      const ticketTxt = this.add
+        .text(
+          1120,
+          32,
+          `Ticket: ${this.saveData.currencies.gachaTicket.toLocaleString('id-ID')}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '15px',
+            fontStyle: 'bold',
+            color: '#38bdf8',
+          },
+        )
+        .setOrigin(0.5);
+      ticketItems.push(ticketTxt);
+    }
 
-    root.add([backBtn, backLbl, title, goldTxt, gemTxt, ticketTxt]);
+    root.add([title, ...goldItems, ...gemItems, ...ticketItems]);
   }
 
   private renderTabs(root: Phaser.GameObjects.Container): void {
@@ -125,23 +171,16 @@ export class ShopScene extends Phaser.Scene {
 
     for (const tab of tabs) {
       const active = this.activeTab === tab.id;
-      const btn = this.add
-        .rectangle(tab.x, 96, 280, 44, active ? 0x3b5bdb : 0x1a243b)
-        .setStrokeStyle(2, active ? 0xffd166 : 0x334155)
-        .setInteractive({ useHandCursor: true });
-      const lbl = this.add
-        .text(tab.x, 96, tab.label, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: active ? '#ffffff' : '#cbd5e1',
-        })
-        .setOrigin(0.5);
-      btn.on('pointerdown', () => {
-        this.activeTab = tab.id;
-        this.rebuildUI();
+      createRpgButton(this, tab.x, 96, 280, 44, tab.label, {
+        variant: active ? 'gold' : 'neutral',
+        fontSize: '16px',
+        radius: 10,
+        container: root,
+        onClick: () => {
+          this.activeTab = tab.id;
+          this.rebuildUI();
+        },
       });
-      root.add([btn, lbl]);
     }
   }
 
@@ -165,50 +204,39 @@ export class ShopScene extends Phaser.Scene {
     );
 
     const canRefresh = daily.manualRefreshCount < cfg.maxManualRefreshPerDay;
-    const refreshBtn = this.add
-      .rectangle(
-        GAME_WIDTH - 204,
-        152,
-        290,
-        40,
-        canRefresh ? 0x7c3aed : 0x334155,
-      )
-      .setStrokeStyle(1.5, canRefresh ? 0xddd6fe : 0x475569)
-      .setInteractive({ useHandCursor: true });
-    const refreshLbl = this.add
-      .text(
-        GAME_WIDTH - 204,
-        152,
-        `Refresh (${daily.manualRefreshCount}/${cfg.maxManualRefreshPerDay}) • ${cfg.manualRefreshGemCost} Gem`,
-        {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '13px',
-          fontStyle: 'bold',
-          color: '#ffffff',
+    createRpgButton(
+      this,
+      GAME_WIDTH - 204,
+      152,
+      290,
+      40,
+      `Refresh (${daily.manualRefreshCount}/${cfg.maxManualRefreshPerDay}) • ${cfg.manualRefreshGemCost} Gem`,
+      {
+        variant: canRefresh ? 'violet' : 'neutral',
+        disabled: !canRefresh,
+        fontSize: '13px',
+        container: root,
+        onClick: () => {
+          const res = refreshDailyShopManual(this.saveData, this.gameData);
+          if (!res.ok) {
+            this.showToast(res.reason);
+            return;
+          }
+          this.saveData = saveProgress(res.save);
+          this.showToast(res.message);
+          this.rebuildUI();
         },
-      )
-      .setOrigin(0.5);
-
-    refreshBtn.on('pointerdown', () => {
-      const res = refreshDailyShopManual(this.saveData, this.gameData);
-      if (!res.ok) {
-        this.showToast(res.reason);
-        return;
-      }
-      this.saveData = saveProgress(res.save);
-      this.showToast(res.message);
-      this.rebuildUI();
-    });
-    root.add([refreshBtn, refreshLbl]);
+      },
+    );
 
     const cols = 3;
     const cardW = 356;
-    const cardH = 210;
+    const cardH = 198;
     const gapX = 32;
-    const gapY = 28;
+    const gapY = 20;
     const totalW = cols * cardW + (cols - 1) * gapX;
     const startX = (GAME_WIDTH - totalW) / 2 + cardW / 2;
-    const startY = 304;
+    const startY = 286;
 
     daily.items.forEach((item, idx) => {
       const col = idx % cols;
@@ -217,9 +245,14 @@ export class ShopScene extends Phaser.Scene {
       const y = startY + row * (cardH + gapY);
 
       const isFree = item.currency === 'free';
-      const card = this.add
-        .rectangle(x, y, cardW, cardH, item.purchased ? 0x131a2c : 0x1a243b)
-        .setStrokeStyle(2, item.purchased ? 0x334155 : isFree ? 0x06d6a0 : 0x4b5e8a);
+      drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: item.purchased ? 0x12151e : 0x171c28,
+        borderColor: item.purchased ? 0x2e3547 : isFree ? 0x4aa380 : 0x5c6882,
+        borderWidth: 1.5,
+        radius: 12,
+        corners: !item.purchased,
+        container: root,
+      });
 
       const title = this.add
         .text(x, y - 56, item.nama, {
@@ -234,7 +267,7 @@ export class ShopScene extends Phaser.Scene {
         .text(x, y - 20, `Jumlah: +${item.amount.toLocaleString('id-ID')}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '14px',
-          color: item.purchased ? '#475569' : '#8ecae6',
+          color: item.purchased ? '#475569' : '#cbd5e1',
         })
         .setOrigin(0.5);
 
@@ -242,38 +275,32 @@ export class ShopScene extends Phaser.Scene {
         ? 'GRATIS'
         : `${item.price.toLocaleString('id-ID')} ${item.currency === 'gold' ? 'Gold' : 'Gem'}`;
 
-      const btnColor = item.purchased
-        ? 0x1e293b
-        : isFree
-          ? 0x059669
-          : 0x2563eb;
-      const buyBtn = this.add
-        .rectangle(x, y + 48, 220, 46, btnColor)
-        .setStrokeStyle(1.5, item.purchased ? 0x334155 : 0xffd166);
-      const buyLbl = this.add
-        .text(x, y + 48, item.purchased ? 'Sudah Diklaim' : `${isFree ? 'Klaim' : 'Beli'} • ${priceLabel}`, {
-          fontFamily: 'system-ui, sans-serif',
+      createRpgButton(
+        this,
+        x,
+        y + 48,
+        220,
+        46,
+        item.purchased ? 'Sudah Diklaim' : `${isFree ? 'Klaim' : 'Beli'} • ${priceLabel}`,
+        {
+          variant: item.purchased ? 'neutral' : isFree ? 'success' : 'gold',
+          disabled: item.purchased,
           fontSize: '14px',
-          fontStyle: 'bold',
-          color: item.purchased ? '#64748b' : '#ffffff',
-        })
-        .setOrigin(0.5);
+          container: root,
+          onClick: () => {
+            const res = buyDailyShopItem(this.saveData, item.slotIndex, this.gameData);
+            if (!res.ok) {
+              this.showToast(res.reason);
+              return;
+            }
+            this.saveData = saveProgress(res.save);
+            this.showToast(res.message);
+            this.rebuildUI();
+          },
+        },
+      );
 
-      if (!item.purchased) {
-        buyBtn.setInteractive({ useHandCursor: true });
-        buyBtn.on('pointerdown', () => {
-          const res = buyDailyShopItem(this.saveData, item.slotIndex, this.gameData);
-          if (!res.ok) {
-            this.showToast(res.reason);
-            return;
-          }
-          this.saveData = saveProgress(res.save);
-          this.showToast(res.message);
-          this.rebuildUI();
-        });
-      }
-
-      root.add([card, title, amt, buyBtn, buyLbl]);
+      root.add([title, amt]);
     });
   }
 
@@ -288,9 +315,14 @@ export class ShopScene extends Phaser.Scene {
 
     items.forEach((item, idx) => {
       const x = startX + idx * (cardW + gap);
-      const card = this.add
-        .rectangle(x, y, cardW, cardH, 0x1a243b)
-        .setStrokeStyle(2, 0x4b5e8a);
+      drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: 0x171c28,
+        borderColor: 0x5c6882,
+        borderWidth: 1.5,
+        radius: 12,
+        corners: true,
+        container: root,
+      });
 
       const title = this.add
         .text(x, y - 72, item.nama, {
@@ -307,36 +339,28 @@ export class ShopScene extends Phaser.Scene {
         .text(x, y - 18, `Jumlah: +${item.amount.toLocaleString('id-ID')}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '14px',
-          color: '#8ecae6',
+          color: '#cbd5e1',
         })
         .setOrigin(0.5);
 
       const priceText = `${item.price.toLocaleString('id-ID')} ${item.currency === 'gold' ? 'Gold' : 'Gem'}`;
-      const buyBtn = this.add
-        .rectangle(x, y + 64, 200, 48, 0x2563eb)
-        .setStrokeStyle(1.5, 0xffd166)
-        .setInteractive({ useHandCursor: true });
-      const buyLbl = this.add
-        .text(x, y + 64, `Beli • ${priceText}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0.5);
-
-      buyBtn.on('pointerdown', () => {
-        const res = buyRegularShopItem(this.saveData, item.templateId, this.gameData);
-        if (!res.ok) {
-          this.showToast(res.reason);
-          return;
-        }
-        this.saveData = saveProgress(res.save);
-        this.showToast(res.message);
-        this.rebuildUI();
+      createRpgButton(this, x, y + 64, 200, 48, `Beli • ${priceText}`, {
+        variant: 'gold',
+        fontSize: '14px',
+        container: root,
+        onClick: () => {
+          const res = buyRegularShopItem(this.saveData, item.templateId, this.gameData);
+          if (!res.ok) {
+            this.showToast(res.reason);
+            return;
+          }
+          this.saveData = saveProgress(res.save);
+          this.showToast(res.message);
+          this.rebuildUI();
+        },
       });
 
-      root.add([card, title, amt, buyBtn, buyLbl]);
+      root.add([title, amt]);
     });
   }
 

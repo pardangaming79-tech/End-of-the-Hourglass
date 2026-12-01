@@ -119,9 +119,7 @@ describe('Shop System — Daily Reset, Free Item & Refresh Limit', () => {
     const res = buyRegularShopItem(save, firstReg.templateId, data);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.save.currencies.gold).toBe(save.currencies.gold - firstReg.price);
-    expect(res.save.currencies.expMaterial).toBe(
-      save.currencies.expMaterial + firstReg.amount,
-    );
+    expect(res.save.playerLevel).toBeGreaterThan(save.playerLevel);
+    expect(res.save.currencies.gold).toBeGreaterThan(save.currencies.gold);
   });
 });

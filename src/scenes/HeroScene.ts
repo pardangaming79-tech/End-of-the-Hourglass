@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { createBottomNavBar } from '../ui/SceneNav';
+import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 import {
   calculateHeroPower,
   calculateTeamPower,
   getHeroMaxLevel,
   getHeroStatsAtLevel,
   getHeroUpgradeCost,
+  getRequiredExpForLevel,
   upgradeHeroLevel,
 } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
@@ -52,6 +55,7 @@ export class HeroScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.rebuildUI();
+    createBottomNavBar(this, 'Hero');
   }
 
   private rebuildUI(): void {
@@ -68,25 +72,22 @@ export class HeroScene extends Phaser.Scene {
   }
 
   private renderTopBar(root: Phaser.GameObjects.Container): void {
-    const topBg = this.add
-      .rectangle(GAME_WIDTH / 2, 32, GAME_WIDTH, 64, 0x0b101c, 0.95)
-      .setStrokeStyle(1, 0x2b3654);
-    root.add(topBg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 32, GAME_WIDTH + 4, 64, {
+      fill: 0x0e1118,
+      fillAlpha: 0.96,
+      shadeColor: 0x07090d,
+      borderColor: 0x454f66,
+      radius: 0,
+      shadow: false,
+      container: root,
+    });
 
-    const backBtn = this.add
-      .rectangle(76, 32, 112, 38, 0x253252)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
-    const backLbl = this.add
-      .text(76, 32, '← Lobby', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-    backBtn.on('pointerdown', () => this.scene.start(SceneKey.Lobby));
-    root.add([backBtn, backLbl]);
+    createRpgButton(this, 76, 32, 112, 38, '← Lobby', {
+      variant: 'neutral',
+      fontSize: '15px',
+      container: root,
+      onClick: () => this.scene.start(SceneKey.Lobby),
+    });
 
     const title = this.add
       .text(210, 32, 'Hero & Formasi', {
@@ -108,30 +109,46 @@ export class HeroScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const goldTxt = this.add
-      .text(940, 32, `Gold: ${this.saveData.currencies.gold.toLocaleString('id-ID')}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-      })
-      .setOrigin(0.5);
+    const goldItems: Phaser.GameObjects.GameObject[] = [];
+    if (this.textures.exists('gold-icon')) {
+      const goldIcon = this.add.image(905, 31, 'gold-icon').setDisplaySize(26, 26);
+      const goldTxt = this.add
+        .text(924, 32, this.saveData.currencies.gold.toLocaleString('id-ID'), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+        })
+        .setOrigin(0, 0.5);
+      goldItems.push(goldIcon, goldTxt);
+    } else {
+      const goldTxt = this.add
+        .text(940, 32, `Gold: ${this.saveData.currencies.gold.toLocaleString('id-ID')}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+        })
+        .setOrigin(0.5);
+      goldItems.push(goldTxt);
+    }
 
+    const reqExp = getRequiredExpForLevel(this.saveData.playerLevel);
     const expTxt = this.add
       .text(
         1140,
         32,
-        `EXP: ${this.saveData.currencies.expMaterial.toLocaleString('id-ID')}`,
+        `Player Lv.${this.saveData.playerLevel} (${this.saveData.playerExp}/${reqExp})`,
         {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '15px',
+          fontSize: '14px',
           fontStyle: 'bold',
           color: '#38bdf8',
         },
       )
       .setOrigin(0.5);
 
-    root.add([powerTxt, goldTxt, expTxt]);
+    root.add([powerTxt, ...goldItems, expTxt]);
   }
 
   private renderFilterBar(root: Phaser.GameObjects.Container): void {
@@ -156,23 +173,16 @@ export class HeroScene extends Phaser.Scene {
       for (const opt of options) {
         const w = Math.max(58, opt.text.length * 8 + 18);
         const isOn = opt.id === active;
-        const btn = this.add
-          .rectangle(x + w / 2, y, w, 26, isOn ? 0x3b5bdb : 0x1a243b)
-          .setStrokeStyle(1, isOn ? 0xffd166 : 0x334155)
-          .setInteractive({ useHandCursor: true });
-        const txt = this.add
-          .text(x + w / 2, y, opt.text, {
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '12px',
-            fontStyle: isOn ? 'bold' : 'normal',
-            color: isOn ? '#ffffff' : '#cbd5e1',
-          })
-          .setOrigin(0.5);
-        btn.on('pointerdown', () => {
-          onSelect(opt.id);
-          this.rebuildUI();
+        createRpgButton(this, x + w / 2, y, w, 26, opt.text, {
+          variant: isOn ? 'gold' : 'neutral',
+          fontSize: '12px',
+          radius: 6,
+          container: root,
+          onClick: () => {
+            onSelect(opt.id);
+            this.rebuildUI();
+          },
         });
-        root.add([btn, txt]);
         x += w + 8;
       }
     };
@@ -227,10 +237,13 @@ export class HeroScene extends Phaser.Scene {
   }
 
   private renderHeroList(root: Phaser.GameObjects.Container): void {
-    const panelBg = this.add
-      .rectangle(360, 438, 672, 512, 0x151e33, 0.95)
-      .setStrokeStyle(1.5, 0x2b3654);
-    root.add(panelBg);
+    drawRpgPanel(this, 360, 408, 672, 444, {
+      fill: 0x141822,
+      borderColor: 0x454f66,
+      radius: 12,
+      corners: true,
+      container: root,
+    });
 
     const heroMap = new Map(this.gameData.heroes.heroes.map((h) => [h.id, h]));
     const rarityMap = new Map(this.gameData.rarity.rarities.map((r) => [r.id, r]));
@@ -260,12 +273,12 @@ export class HeroScene extends Phaser.Scene {
     }
 
     const cardW = 198;
-    const cardH = 104;
+    const cardH = 96;
     const cols = 3;
     const gapX = 16;
-    const gapY = 14;
+    const gapY = 10;
     const startX = 48 + cardW / 2;
-    const startY = 204 + cardH / 2;
+    const startY = 198 + cardH / 2;
 
     filtered.slice(0, 12).forEach(({ owned, def }, idx) => {
       const col = idx % cols;
@@ -283,14 +296,26 @@ export class HeroScene extends Phaser.Scene {
         elementDef?.color ?? '#8899aa',
       ).color;
 
+      const cardGfx = drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: isSelected ? 0x232d45 : 0x181d2b,
+        borderColor: isSelected ? 0xd4a448 : rarityColor,
+        borderWidth: isSelected ? 2.5 : 1.5,
+        radius: 10,
+        container: root,
+      });
+      void cardGfx;
       const bg = this.add
-        .rectangle(x, y, cardW, cardH, isSelected ? 0x26385e : 0x1b2640)
-        .setStrokeStyle(isSelected ? 3 : 2, isSelected ? 0xffd166 : rarityColor)
+        .rectangle(x, y, cardW, cardH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
 
-      const avatar = this.add
-        .rectangle(x - 66, y, 44, 44, elColor)
-        .setStrokeStyle(1.5, 0xffffff);
+      const avatar = drawRpgPanel(this, x - 66, y, 44, 44, {
+        fill: elColor,
+        shadeColor: 0x000000,
+        borderColor: 0xe2e8f0,
+        borderWidth: 1.5,
+        radius: 8,
+        shadow: false,
+      });
 
       const nameTxt = this.add
         .text(x - 34, y - 24, def.nama, {
@@ -344,10 +369,13 @@ export class HeroScene extends Phaser.Scene {
 
   private renderFormationPanel(root: Phaser.GameObjects.Container): void {
     const panelX = 986;
-    const panelBg = this.add
-      .rectangle(panelX, 294, 536, 224, 0x151e33, 0.95)
-      .setStrokeStyle(1.5, 0x2b3654);
-    root.add(panelBg);
+    drawRpgPanel(this, panelX, 294, 536, 224, {
+      fill: 0x141822,
+      borderColor: 0x454f66,
+      radius: 12,
+      corners: true,
+      container: root,
+    });
 
     const header = this.add
       .text(740, 200, 'Formasi Tim (Depan 2 • Belakang 3)', {
@@ -383,14 +411,25 @@ export class HeroScene extends Phaser.Scene {
           ).color
         : 0x1e293b;
 
+      drawRpgPanel(this, sc.x, sc.y, 210, 56, {
+        fill: isSelectedSlot ? 0x232e47 : 0x181d2b,
+        borderColor: isSelectedSlot ? 0xd4a448 : 0x3b455c,
+        borderWidth: isSelectedSlot ? 2 : 1.5,
+        radius: 9,
+        container: root,
+      });
       const box = this.add
-        .rectangle(sc.x, sc.y, 210, 56, isSelectedSlot ? 0x273b63 : 0x1b2640)
-        .setStrokeStyle(isSelectedSlot ? 2.5 : 1.5, isSelectedSlot ? 0xffd166 : 0x3b4d75)
+        .rectangle(sc.x, sc.y, 210, 56, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
 
-      const dot = this.add
-        .rectangle(sc.x - 80, sc.y, 28, 28, elColor)
-        .setStrokeStyle(1, 0xffffff);
+      const dot = drawRpgPanel(this, sc.x - 80, sc.y, 28, 28, {
+        fill: elColor,
+        shadeColor: 0x000000,
+        borderColor: 0xe2e8f0,
+        borderWidth: 1,
+        radius: 6,
+        shadow: false,
+      });
 
       const label = this.add
         .text(
@@ -430,10 +469,13 @@ export class HeroScene extends Phaser.Scene {
 
   private renderDetailPanel(root: Phaser.GameObjects.Container): void {
     const panelX = 986;
-    const panelBg = this.add
-      .rectangle(panelX, 558, 536, 272, 0x151e33, 0.95)
-      .setStrokeStyle(1.5, 0x2b3654);
-    root.add(panelBg);
+    drawRpgPanel(this, panelX, 524, 536, 216, {
+      fill: 0x141822,
+      borderColor: 0x454f66,
+      radius: 12,
+      corners: true,
+      container: root,
+    });
 
     const owned = this.saveData.heroes.find((h) => h.heroId === this.selectedHeroId);
     const def = this.gameData.heroes.heroes.find((h) => h.id === this.selectedHeroId);
@@ -441,7 +483,7 @@ export class HeroScene extends Phaser.Scene {
     if (!owned || !def) {
       root.add(
         this.add
-          .text(panelX, 558, 'Pilih hero dari daftar di kiri.', {
+          .text(panelX, 524, 'Pilih hero dari daftar di kiri.', {
             fontFamily: 'system-ui, sans-serif',
             fontSize: '16px',
             color: '#94a3b8',
@@ -458,9 +500,9 @@ export class HeroScene extends Phaser.Scene {
 
     root.add(
       this.add
-        .text(742, 448, `${def.nama} (Lv.${owned.level}/${maxLv})`, {
+        .text(742, 438, `${def.nama} (Lv.${owned.level}/${maxLv})`, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '20px',
+          fontSize: '19px',
           fontStyle: 'bold',
           color: '#ffffff',
         })
@@ -471,7 +513,7 @@ export class HeroScene extends Phaser.Scene {
       this.add
         .text(
           742,
-          476,
+          464,
           `Elemen: ${def.element.toUpperCase()} • Role: ${def.role.toUpperCase()} • Rarity: ${def.rarity.toUpperCase()}`,
           {
             fontFamily: 'system-ui, sans-serif',
@@ -484,9 +526,9 @@ export class HeroScene extends Phaser.Scene {
 
     root.add(
       this.add
-        .text(742, 512, `Power: ${heroPower.toLocaleString('id-ID')}`, {
+        .text(742, 492, `Power: ${heroPower.toLocaleString('id-ID')}`, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '18px',
+          fontSize: '17px',
           fontStyle: 'bold',
           color: '#ffd166',
         })
@@ -497,11 +539,11 @@ export class HeroScene extends Phaser.Scene {
       this.add
         .text(
           742,
-          544,
+          520,
           `HP: ${stats.hp}   ATK: ${stats.atk}   DEF: ${stats.def}   SPD: ${stats.speed}`,
           {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: '14px',
+            fontSize: '13px',
             color: '#e2e8f0',
           },
         )
@@ -510,7 +552,7 @@ export class HeroScene extends Phaser.Scene {
 
     root.add(
       this.add
-        .text(742, 574, `Ultimate: ${def.ultimateName} — ${def.ultimateDescription}`, {
+        .text(742, 548, `Ultimate: ${def.ultimateName} — ${def.ultimateDescription}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           color: '#8ecae6',
@@ -521,58 +563,38 @@ export class HeroScene extends Phaser.Scene {
 
     // Assign to selected formation slot button
     const slotLabel = this.selectedSlot < 2 ? `Depan ${this.selectedSlot + 1}` : `Belakang ${this.selectedSlot - 1}`;
-    const assignBtn = this.add
-      .rectangle(850, 646, 210, 48, 0x2563eb)
-      .setStrokeStyle(1.5, 0x93c5fd)
-      .setInteractive({ useHandCursor: true });
-    const assignTxt = this.add
-      .text(850, 646, `Pasang ke ${slotLabel}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    assignBtn.on('pointerdown', () => {
-      this.assignHeroToSelectedSlot(def.id);
+    createRpgButton(this, 850, 598, 210, 44, `Pasang ke ${slotLabel}`, {
+      variant: 'primary',
+      fontSize: '14px',
+      container: root,
+      onClick: () => {
+        this.assignHeroToSelectedSlot(def.id);
+      },
     });
 
     // Upgrade Level button
     const isMax = owned.level >= maxLv;
-    const canAfford =
-      !isMax &&
-      this.saveData.currencies.gold >= cost.gold &&
-      this.saveData.currencies.expMaterial >= cost.expMaterial;
+    const canAfford = !isMax && this.saveData.currencies.gold >= cost.gold;
 
-    const upgBtn = this.add
-      .rectangle(1110, 646, 232, 48, canAfford ? 0x059669 : 0x334155)
-      .setStrokeStyle(1.5, canAfford ? 0x6ee7b7 : 0x475569)
-      .setInteractive({ useHandCursor: true });
     const upgLabel = isMax
       ? 'Level Maksimal'
-      : `Upgrade Lv (${cost.gold}G / ${cost.expMaterial} EXP)`;
-    const upgTxt = this.add
-      .text(1110, 646, upgLabel, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    upgBtn.on('pointerdown', () => {
-      const res = upgradeHeroLevel(this.saveData, def.id, this.gameData);
-      if (!res.ok) {
-        this.showToast(res.reason);
-        return;
-      }
-      this.saveData = saveProgress(res.save);
-      this.showToast(`${def.nama} naik ke Lv.${res.newLevel}!`);
-      this.rebuildUI();
+      : `Upgrade Lv (${cost.gold.toLocaleString('id-ID')} Gold)`;
+    createRpgButton(this, 1110, 598, 232, 44, upgLabel, {
+      variant: canAfford ? 'success' : 'neutral',
+      disabled: !canAfford && isMax,
+      fontSize: '13px',
+      container: root,
+      onClick: () => {
+        const res = upgradeHeroLevel(this.saveData, def.id, this.gameData);
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        this.showToast(`${def.nama} naik ke Lv.${res.newLevel}!`);
+        this.rebuildUI();
+      },
     });
-
-    root.add([assignBtn, assignTxt, upgBtn, upgTxt]);
   }
 
   private assignHeroToSelectedSlot(heroId: string): void {
@@ -601,6 +623,7 @@ export class HeroScene extends Phaser.Scene {
       formation: nextFormation,
     });
     this.rebuildUI();
+    createBottomNavBar(this, 'Hero');
   }
 
   private showToast(message: string): void {

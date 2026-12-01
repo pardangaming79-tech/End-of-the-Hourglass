@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SceneKey } from '../core/constants';
+import { addPlayerExp, getRequiredExpForLevel } from '../core/powerCalculator';
 import {
   exportSaveCode,
   importSaveCode,
@@ -33,6 +34,68 @@ export function openSettingsModal(scene: Phaser.Scene): void {
         <button type="button" class="settings-close-btn" id="settings-close-x" aria-label="Tutup">✕</button>
       </div>
 
+      <div class="settings-section admin-section">
+        <div class="settings-row space-between">
+          <span class="settings-label admin-title">Panel Admin — Tambah Currency</span>
+          <span class="admin-badge">ADMIN</span>
+        </div>
+
+        <div class="admin-currency-grid">
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name gold">Koin (Gold)</span>
+              <span class="admin-val" id="admin-gold-val">0</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="gold" data-amount="1000">+1K</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="gold" data-amount="10000">+10K</button>
+              <input type="number" class="admin-input" id="admin-gold-input" min="1" value="5000" aria-label="Jumlah Koin" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="gold">Tambah</button>
+            </div>
+          </div>
+
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name gem">Gem</span>
+              <span class="admin-val" id="admin-gem-val">0</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="gem" data-amount="100">+100</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="gem" data-amount="1000">+1K</button>
+              <input type="number" class="admin-input" id="admin-gem-input" min="1" value="500" aria-label="Jumlah Gem" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="gem">Tambah</button>
+            </div>
+          </div>
+
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name ticket">Tiket</span>
+              <span class="admin-val" id="admin-ticket-val">0</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="ticket" data-amount="10">+10</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="ticket" data-amount="100">+100</button>
+              <input type="number" class="admin-input" id="admin-ticket-input" min="1" value="50" aria-label="Jumlah Tiket" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="ticket">Tambah</button>
+            </div>
+          </div>
+
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name exp">EXP Player</span>
+              <span class="admin-val" id="admin-exp-val">Lv.1 (0/100)</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="exp" data-amount="100">+100</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="exp" data-amount="500">+500</button>
+              <input type="number" class="admin-input" id="admin-exp-input" min="1" value="100" aria-label="Jumlah EXP" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="exp">Tambah</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-hint" id="admin-feedback"></div>
+      </div>
+
       <div class="settings-section">
         <label class="settings-label" for="export-code-box">Export Save Code</label>
         <div class="settings-row">
@@ -40,6 +103,68 @@ export function openSettingsModal(scene: Phaser.Scene): void {
           <button type="button" class="settings-btn primary" id="copy-save-btn">Salin</button>
         </div>
         <div class="settings-hint" id="copy-feedback"></div>
+      </div>
+
+      <div class="settings-section admin-section">
+        <div class="settings-row space-between">
+          <span class="settings-label admin-title">Panel Admin — Tambah Currency</span>
+          <span class="admin-badge">ADMIN</span>
+        </div>
+
+        <div class="admin-currency-grid">
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name gold">Koin (Gold)</span>
+              <span class="admin-val" id="admin-gold-val">0</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="gold" data-amount="1000">+1K</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="gold" data-amount="10000">+10K</button>
+              <input type="number" class="admin-input" id="admin-gold-input" min="1" value="5000" aria-label="Jumlah Koin" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="gold">Tambah</button>
+            </div>
+          </div>
+
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name gem">Gem</span>
+              <span class="admin-val" id="admin-gem-val">0</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="gem" data-amount="100">+100</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="gem" data-amount="1000">+1K</button>
+              <input type="number" class="admin-input" id="admin-gem-input" min="1" value="500" aria-label="Jumlah Gem" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="gem">Tambah</button>
+            </div>
+          </div>
+
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name ticket">Tiket</span>
+              <span class="admin-val" id="admin-ticket-val">0</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="ticket" data-amount="10">+10</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="ticket" data-amount="100">+100</button>
+              <input type="number" class="admin-input" id="admin-ticket-input" min="1" value="50" aria-label="Jumlah Tiket" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="ticket">Tambah</button>
+            </div>
+          </div>
+
+          <div class="admin-currency-row">
+            <div class="admin-currency-info">
+              <span class="admin-name exp">EXP Player</span>
+              <span class="admin-val" id="admin-exp-val">Lv.1 (0/100)</span>
+            </div>
+            <div class="admin-actions">
+              <button type="button" class="settings-btn admin-quick" data-currency="exp" data-amount="100">+100</button>
+              <button type="button" class="settings-btn admin-quick" data-currency="exp" data-amount="500">+500</button>
+              <input type="number" class="admin-input" id="admin-exp-input" min="1" value="100" aria-label="Jumlah EXP" />
+              <button type="button" class="settings-btn primary admin-add-btn" data-currency="exp">Tambah</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-hint" id="admin-feedback"></div>
       </div>
 
       <div class="settings-section">
@@ -83,6 +208,79 @@ export function openSettingsModal(scene: Phaser.Scene): void {
   const closeX = overlay.querySelector<HTMLButtonElement>('#settings-close-x')!;
 
   exportBox.value = exportedCode;
+
+  const adminGoldVal = overlay.querySelector<HTMLSpanElement>('#admin-gold-val')!;
+  const adminGemVal = overlay.querySelector<HTMLSpanElement>('#admin-gem-val')!;
+  const adminTicketVal = overlay.querySelector<HTMLSpanElement>('#admin-ticket-val')!;
+  const adminExpVal = overlay.querySelector<HTMLSpanElement>('#admin-exp-val')!;
+  const adminFeedback = overlay.querySelector<HTMLDivElement>('#admin-feedback')!;
+
+  const syncAdminDisplay = (save = loadSave()) => {
+    adminGoldVal.textContent = save.currencies.gold.toLocaleString('id-ID');
+    adminGemVal.textContent = save.currencies.gem.toLocaleString('id-ID');
+    adminTicketVal.textContent = save.currencies.gachaTicket.toLocaleString('id-ID');
+    adminExpVal.textContent = `Lv.${save.playerLevel} (${save.playerExp}/${getRequiredExpForLevel(save.playerLevel)})`;
+    exportBox.value = exportSaveCode(save);
+  };
+  syncAdminDisplay(currentSave);
+
+  const addCurrency = (currency: 'gold' | 'gem' | 'ticket' | 'exp', amount: number) => {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      adminFeedback.textContent = 'Masukkan jumlah lebih dari 0.';
+      adminFeedback.style.color = '#f87171';
+      return;
+    }
+    const cleanAmount = Math.floor(amount);
+    const latest = loadSave();
+
+    if (currency === 'exp') {
+      const expRes = addPlayerExp(latest, cleanAmount);
+      const saved = saveProgress(expRes.save);
+      syncAdminDisplay(saved);
+      adminFeedback.style.color = '#34d399';
+      adminFeedback.textContent =
+        expRes.levelsGained > 0
+          ? `+${cleanAmount} EXP → Naik ke Lv.${expRes.newLevel}! (+${expRes.rewardsEarned.gold.toLocaleString('id-ID')} Gold, +${expRes.rewardsEarned.gem.toLocaleString('id-ID')} Gem)`
+          : `+${cleanAmount.toLocaleString('id-ID')} EXP Player ditambahkan!`;
+      scene.scene.restart();
+      return;
+    }
+
+    const nextCurrencies = { ...latest.currencies };
+    let label = 'Koin';
+    if (currency === 'gold') {
+      nextCurrencies.gold += cleanAmount;
+      label = 'Koin';
+    } else if (currency === 'gem') {
+      nextCurrencies.gem += cleanAmount;
+      label = 'Gem';
+    } else {
+      nextCurrencies.gachaTicket += cleanAmount;
+      label = 'Tiket';
+    }
+    const saved = saveProgress({ ...latest, currencies: nextCurrencies });
+    syncAdminDisplay(saved);
+    adminFeedback.style.color = '#34d399';
+    adminFeedback.textContent = `+${cleanAmount.toLocaleString('id-ID')} ${label} berhasil ditambahkan!`;
+    scene.scene.restart();
+  };
+
+  overlay.querySelectorAll<HTMLButtonElement>('.admin-quick').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const currency = btn.dataset.currency as 'gold' | 'gem' | 'ticket' | 'exp';
+      const amount = Number(btn.dataset.amount ?? '0');
+      addCurrency(currency, amount);
+    });
+  });
+
+  overlay.querySelectorAll<HTMLButtonElement>('.admin-add-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const currency = btn.dataset.currency as 'gold' | 'gem' | 'ticket' | 'exp';
+      const input = overlay.querySelector<HTMLInputElement>(`#admin-${currency}-input`);
+      const amount = Number(input?.value ?? '0');
+      addCurrency(currency, amount);
+    });
+  });
 
   const closeModal = () => {
     overlay.remove();

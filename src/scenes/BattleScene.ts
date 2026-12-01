@@ -19,6 +19,11 @@ import { calculateTeamPower } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
 import type { ElementId, GameDataBundle, StageDef } from '../data/types';
 import { loadSave, saveProgress, type SaveData } from '../save/saveManager';
+import {
+  createRpgButton,
+  drawRpgPanel,
+  type RpgButtonVariant,
+} from '../ui/rpgPrimitives';
 
 interface UnitVisual {
   container: Phaser.GameObjects.Container;
@@ -62,7 +67,6 @@ export class BattleScene extends Phaser.Scene {
   private endOverlayShown = false;
   private endModalContainer?: Phaser.GameObjects.Container;
 
-  private autoUltBtnBg!: Phaser.GameObjects.Rectangle;
   private autoUltBtnText!: Phaser.GameObjects.Text;
   private speedBtnText!: Phaser.GameObjects.Text;
   private pauseBtnText!: Phaser.GameObjects.Text;
@@ -199,7 +203,7 @@ export class BattleScene extends Phaser.Scene {
         const next = !this.engine.isAutoUlt();
         const events = this.engine.setAutoUlt(next);
         this.autoUltBtnText.setText(`Auto-Ult: ${next ? 'ON' : 'OFF'}`);
-        this.autoUltBtnBg.setFillStyle(next ? 0x2b6cb0 : 0x1e2942);
+        autoBtn.setVariant(next ? 'primary' : 'neutral');
         if (events.length > 0) {
           this.handleBattleEvents(events);
         }
@@ -207,7 +211,6 @@ export class BattleScene extends Phaser.Scene {
         this.checkAndShowEndOverlay();
       },
     );
-    this.autoUltBtnBg = autoBtn.bg;
     this.autoUltBtnText = autoBtn.label;
 
     const speedBtn = this.createControlButton(980, 30, 98, 36, 'x1', 0x1e2942, () => {
@@ -235,23 +238,35 @@ export class BattleScene extends Phaser.Scene {
     text: string,
     fillColor: number,
     onClick: () => void,
-  ): { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text } {
-    const bg = this.add
-      .rectangle(x, y, width, height, fillColor)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
+  ): {
+    gfx: Phaser.GameObjects.Graphics;
+    bg: Phaser.GameObjects.Rectangle;
+    label: Phaser.GameObjects.Text;
+    setVariant: (variant: RpgButtonVariant) => void;
+  } {
+    const variant: RpgButtonVariant =
+      fillColor === 0x059669
+        ? 'success'
+        : fillColor === 0x2b6cb0
+          ? 'primary'
+          : fillColor === 0x7c3aed
+            ? 'violet'
+            : fillColor === 0x4a2c40
+              ? 'danger'
+              : 'neutral';
 
-    const label = this.add
-      .text(x, y, text, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#f4f6fb',
-      })
-      .setOrigin(0.5);
-
-    bg.on('pointerdown', onClick);
-    return { bg, label };
+    const btn = createRpgButton(this, x, y, width, height, text, {
+      variant,
+      fontSize: '14px',
+      radius: 8,
+      onClick,
+    });
+    return {
+      gfx: btn.gfx,
+      bg: btn.hitArea,
+      label: btn.labelText,
+      setVariant: btn.setVariant,
+    };
   }
 
   private renderArenaUnits(): void {
@@ -347,9 +362,14 @@ export class BattleScene extends Phaser.Scene {
 
   private renderPortraitPanel(): void {
     const panelY = GAME_HEIGHT - 82;
-    this.add
-      .rectangle(GAME_WIDTH / 2, panelY, GAME_WIDTH, 140, 0x0b101c, 0.94)
-      .setStrokeStyle(1.5, 0x2b3654);
+    drawRpgPanel(this, GAME_WIDTH / 2, panelY, GAME_WIDTH + 4, 140, {
+      fill: 0x0e1118,
+      fillAlpha: 0.96,
+      shadeColor: 0x07090d,
+      borderColor: 0x454f66,
+      radius: 0,
+      shadow: false,
+    });
 
     const playerUnits = this.engine.getUnits('player');
     const cardW = 196;
@@ -660,9 +680,13 @@ export class BattleScene extends Phaser.Scene {
     const backdrop = this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.8)
       .setInteractive();
-    const box = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 40, 740, 230, 0x162038)
-      .setStrokeStyle(2.5, 0x06d6a0);
+    const box = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 40, 740, 230, {
+      fill: 0x161b26,
+      borderColor: 0x4aa380,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
 
     const speaker = this.add
       .text(GAME_WIDTH / 2 - 330, GAME_HEIGHT / 2 - 42, `${stage.nama} [DRAFT]`, {
@@ -697,7 +721,7 @@ export class BattleScene extends Phaser.Scene {
       () => this.showVictoryOverlay(outcome),
     );
 
-    container.add([backdrop, box, speaker, line, btn.bg, btn.label]);
+    container.add([backdrop, box, speaker, line, btn.gfx, btn.bg, btn.label]);
   }
 
   private showVictoryOverlay(outcome: StageVictoryOutcome | undefined): void {
@@ -708,9 +732,13 @@ export class BattleScene extends Phaser.Scene {
     const backdrop = this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.76)
       .setInteractive();
-    const panel = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 520, 280, 0x162038)
-      .setStrokeStyle(2.5, 0x06d6a0);
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 520, 280, {
+      fill: 0x161b26,
+      borderColor: 0x4aa380,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
 
     const title = this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 96, 'VICTORY!', {
@@ -723,7 +751,13 @@ export class BattleScene extends Phaser.Scene {
 
     const dropLines: string[] = [];
     if (outcome) {
-      dropLines.push(`+${outcome.goldEarned} Gold   •   +${outcome.expEarned} EXP Material`);
+      dropLines.push(`+${outcome.goldEarned} Gold   •   +${outcome.expEarned} EXP`);
+      if (outcome.playerLevelUp) {
+        const lu = outcome.playerLevelUp;
+        dropLines.push(
+          `NAIK LEVEL! Lv.${lu.newLevel} (+${lu.rewardsEarned.gold.toLocaleString('id-ID')} Gold, +${lu.rewardsEarned.gem.toLocaleString('id-ID')} Gem)`,
+        );
+      }
       if (outcome.gemEarned > 0) {
         dropLines.push(`First Clear Boss: +${outcome.gemEarned} Gem`);
       }
@@ -801,10 +835,13 @@ export class BattleScene extends Phaser.Scene {
       panel,
       title,
       dropTxt,
+      nextBtn.gfx,
       nextBtn.bg,
       nextBtn.label,
+      retryBtn.gfx,
       retryBtn.bg,
       retryBtn.label,
+      lobbyBtn.gfx,
       lobbyBtn.bg,
       lobbyBtn.label,
     ]);
@@ -818,9 +855,13 @@ export class BattleScene extends Phaser.Scene {
     const backdrop = this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.76)
       .setInteractive();
-    const panel = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 540, 290, 0x162038)
-      .setStrokeStyle(2.5, 0xef476f);
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 540, 290, {
+      fill: 0x161b26,
+      borderColor: 0xb3525b,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
 
     const title = this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 104, 'DEFEAT', {
@@ -895,10 +936,13 @@ export class BattleScene extends Phaser.Scene {
       panel,
       title,
       adviceTxt,
+      retryBtn.gfx,
       retryBtn.bg,
       retryBtn.label,
+      heroBtn.gfx,
       heroBtn.bg,
       heroBtn.label,
+      lobbyBtn.gfx,
       lobbyBtn.bg,
       lobbyBtn.label,
     ]);

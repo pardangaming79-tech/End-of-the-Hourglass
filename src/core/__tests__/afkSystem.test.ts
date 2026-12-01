@@ -5,6 +5,7 @@ import {
   calculateAfkPreview,
   claimAfkChest,
   claimQuickBattle,
+  getAfkChestPhase,
   getAfkRates,
   getQuickBattleRemaining,
   hasUnclaimedAfkRewards,
@@ -12,28 +13,39 @@ import {
 
 const data = loadGameData();
 
-describe('AFK Chest System — Duration, 12h Cap & Quick Battle Limit', () => {
-  it('calculates offline duration and caps accumulation at 12 hours', () => {
+describe('AFK Chest System — Duration, 12h Cap, 4 Phases & Quick Battle Limit', () => {
+  it('calculates offline duration, 4 phases every 3 hours, and caps accumulation at 12 hours', () => {
     const start = new Date(2026, 10, 28, 0, 0, 0).getTime();
     const save = createDefaultSave(start);
 
-    // 3 hours offline -> 3 hours reward
+    // 4 phases advancing every 3 hours
+    expect(getAfkChestPhase(0)).toBe(1);
+    expect(getAfkChestPhase(2 * 3600)).toBe(1);
+    expect(getAfkChestPhase(3 * 3600)).toBe(2);
+    expect(getAfkChestPhase(6 * 3600)).toBe(3);
+    expect(getAfkChestPhase(9 * 3600)).toBe(4);
+    expect(getAfkChestPhase(12 * 3600)).toBe(4);
+
+    // 3 hours offline -> 3 hours reward (Gold + small Gem, no EXP)
     const threeHoursLater = start + 3 * 3600 * 1000;
     const preview3h = calculateAfkPreview(save, data, threeHoursLater);
     expect(preview3h.clampedSeconds).toBe(3 * 3600);
     expect(preview3h.isCapped).toBe(false);
+    expect(preview3h.phase).toBe(2);
     expect(preview3h.goldEarned).toBe(preview3h.rates.goldPerHour * 3);
-    expect(preview3h.expEarned).toBe(preview3h.rates.expPerHour * 3);
+    expect(preview3h.gemEarned).toBe(preview3h.rates.gemPerHour * 3);
 
-    // 20 hours offline -> capped at 12 hours
+    // 20 hours offline -> capped at 12 hours (Phase 4)
     const twentyHoursLater = start + 20 * 3600 * 1000;
     const preview20h = calculateAfkPreview(save, data, twentyHoursLater);
     expect(preview20h.clampedSeconds).toBe(12 * 3600);
     expect(preview20h.isCapped).toBe(true);
+    expect(preview20h.phase).toBe(4);
     expect(preview20h.goldEarned).toBe(preview20h.rates.goldPerHour * 12);
+    expect(preview20h.gemEarned).toBe(preview20h.rates.gemPerHour * 12);
   });
 
-  it('increases AFK rate as highest cleared stage progresses and clears red dot after claim', () => {
+  it('increases AFK rate as highest cleared stage progresses, grants Gold+Gem only, and clears red dot after claim', () => {
     const start = new Date(2026, 10, 28, 0, 0, 0).getTime();
     const save0 = createDefaultSave(start);
     const baseRates = getAfkRates(save0, data);
@@ -47,14 +59,19 @@ describe('AFK Chest System — Duration, 12h Cap & Quick Battle Limit', () => {
     };
     const progRates = getAfkRates(saveProg, data);
     expect(progRates.goldPerHour).toBeGreaterThan(baseRates.goldPerHour);
-    expect(progRates.expPerHour).toBeGreaterThan(baseRates.expPerHour);
+    expect(progRates.gemPerHour).toBeGreaterThan(baseRates.gemPerHour);
 
-    // Claim after 2 hours -> red dot disappears immediately and reappears after minClaimSeconds
+    // Claim after 2 hours -> grants Gold + Gem, does not alter playerExp/playerLevel
     const claimAt = start + 2 * 3600 * 1000;
     expect(hasUnclaimedAfkRewards(saveProg, data, claimAt)).toBe(true);
     const res = claimAfkChest(saveProg, data, claimAt);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
+
+    expect(res.save.currencies.gold).toBe(saveProg.currencies.gold + res.goldEarned);
+    expect(res.save.currencies.gem).toBe(saveProg.currencies.gem + res.gemEarned);
+    expect(res.save.playerExp).toBe(saveProg.playerExp);
+    expect(res.save.playerLevel).toBe(saveProg.playerLevel);
 
     expect(hasUnclaimedAfkRewards(res.save, data, claimAt)).toBe(false);
     expect(

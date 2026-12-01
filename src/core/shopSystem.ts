@@ -1,5 +1,6 @@
 import type { GameDataBundle, ShopItemTemplate } from '../data/types';
 import type { DailyShopItemSave, SaveData } from '../save/saveManager';
+import { addPlayerExp } from './powerCalculator';
 
 export function getLocalDateKey(now: number = Date.now()): string {
   const d = new Date(now);
@@ -119,10 +120,11 @@ function applyShopReward(
   const currencies = { ...save.currencies };
   const heroes = save.heroes.map((h) => ({ ...h }));
 
+  let gainedPlayerExp = 0;
   if (item.rewardType === 'gold') {
     currencies.gold += item.amount;
   } else if (item.rewardType === 'expMaterial') {
-    currencies.expMaterial += item.amount;
+    gainedPlayerExp = item.amount;
   } else if (item.rewardType === 'gachaTicket') {
     currencies.gachaTicket += item.amount;
   } else if (item.rewardType === 'fragment' && item.heroId) {
@@ -139,7 +141,8 @@ function applyShopReward(
     }
   }
 
-  return { ...save, currencies, heroes };
+  const nextSave: SaveData = { ...save, currencies, heroes };
+  return gainedPlayerExp > 0 ? addPlayerExp(nextSave, gainedPlayerExp).save : nextSave;
 }
 
 export type ShopActionResult =

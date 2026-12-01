@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { createBottomNavBar } from '../ui/SceneNav';
+import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 
 export class CityScene extends Phaser.Scene {
   constructor() {
@@ -12,23 +13,20 @@ export class CityScene extends Phaser.Scene {
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x101728)
       .setOrigin(0.5);
 
-    this.add
-      .rectangle(GAME_WIDTH / 2, 32, GAME_WIDTH, 64, 0x0b101c, 0.95)
-      .setStrokeStyle(1, 0x2b3654);
+    drawRpgPanel(this, GAME_WIDTH / 2, 32, GAME_WIDTH + 4, 64, {
+      fill: 0x0e1118,
+      fillAlpha: 0.96,
+      shadeColor: 0x07090d,
+      borderColor: 0x454f66,
+      radius: 0,
+      shadow: false,
+    });
 
-    const backBtn = this.add
-      .rectangle(76, 32, 112, 38, 0x253252)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
-    this.add
-      .text(76, 32, '← Lobby', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-    backBtn.on('pointerdown', () => this.scene.start(SceneKey.Lobby));
+    createRpgButton(this, 76, 32, 112, 38, '← Lobby', {
+      variant: 'neutral',
+      fontSize: '15px',
+      onClick: () => this.scene.start(SceneKey.Lobby),
+    });
 
     this.add
       .text(164, 32, 'City Hub', {
@@ -81,13 +79,19 @@ export class CityScene extends Phaser.Scene {
       const x = startX + idx * (cardW + gap);
       const y = GAME_HEIGHT / 2;
 
-      const bg = this.add
-        .rectangle(x, y, cardW, cardH, c.active ? 0x1b2847 : 0x151c2e)
-        .setStrokeStyle(2, c.active ? 0xffd166 : 0x334155);
+      drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: c.active ? 0x191f2e : 0x131722,
+        borderColor: c.active ? 0x9c7b40 : 0x323a4d,
+        borderWidth: c.active ? 2 : 1.5,
+        radius: 14,
+        corners: c.active,
+      });
 
       if (c.active) {
-        bg.setInteractive({ useHandCursor: true });
-        bg.on('pointerdown', c.onClick);
+        const hit = this.add
+          .rectangle(x, y, cardW, cardH, 0x000000, 0)
+          .setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', c.onClick);
       }
 
       this.add

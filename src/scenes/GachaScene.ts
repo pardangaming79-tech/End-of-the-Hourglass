@@ -9,6 +9,7 @@ import {
 import { loadGameData } from '../data/loader';
 import type { ElementId, GachaPoolId, GameDataBundle } from '../data/types';
 import { loadSave, saveProgress, type SaveData } from '../save/saveManager';
+import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 
 export class GachaScene extends Phaser.Scene {
   private saveData!: SaveData;
@@ -51,41 +52,25 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private renderTopBar(root: Phaser.GameObjects.Container): void {
-    const bg = this.add
-      .rectangle(GAME_WIDTH / 2, 32, GAME_WIDTH, 64, 0x0b101c, 0.95)
-      .setStrokeStyle(1, 0x2b3654);
-    root.add(bg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 32, GAME_WIDTH + 4, 64, {
+      fill: 0x0e1118,
+      fillAlpha: 0.96,
+      shadeColor: 0x07090d,
+      borderColor: 0x454f66,
+      radius: 0,
+      shadow: false,
+      container: root,
+    });
 
-    const backLobbyBtn = this.add
-      .rectangle(76, 32, 112, 38, 0x253252)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
-    const backLobbyLbl = this.add
-      .text(76, 32, '← Lobby', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-    backLobbyBtn.on('pointerdown', () => this.scene.start(SceneKey.Lobby));
-
-    const backCityBtn = this.add
-      .rectangle(192, 32, 98, 38, 0x1e2942)
-      .setStrokeStyle(1.5, 0x4b5e8a)
-      .setInteractive({ useHandCursor: true });
-    const backCityLbl = this.add
-      .text(192, 32, '← City', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#cbd5e1',
-      })
-      .setOrigin(0.5);
-    backCityBtn.on('pointerdown', () => this.scene.start(SceneKey.City));
+    createRpgButton(this, 76, 32, 112, 38, '← City', {
+      variant: 'neutral',
+      fontSize: '15px',
+      container: root,
+      onClick: () => this.scene.start(SceneKey.Lobby),
+    });
 
     const title = this.add
-      .text(262, 32, 'Gacha Summon', {
+      .text(164, 32, 'Gacha Summon', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '22px',
         fontStyle: 'bold',
@@ -93,30 +78,60 @@ export class GachaScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5);
 
-    const ticketTxt = this.add
-      .text(
-        930,
-        32,
-        `Ticket: ${this.saveData.currencies.gachaTicket.toLocaleString('id-ID')}`,
-        {
+    const ticketItems: Phaser.GameObjects.GameObject[] = [];
+    if (this.textures.exists('ticket-icon')) {
+      const ticketIcon = this.add.image(905, 32, 'ticket-icon').setDisplaySize(28, 28);
+      const ticketTxt = this.add
+        .text(925, 32, this.saveData.currencies.gachaTicket.toLocaleString('id-ID'), {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '16px',
           fontStyle: 'bold',
           color: '#38bdf8',
-        },
-      )
-      .setOrigin(0.5);
+        })
+        .setOrigin(0, 0.5);
+      ticketItems.push(ticketIcon, ticketTxt);
+    } else {
+      const ticketTxt = this.add
+        .text(
+          930,
+          32,
+          `Ticket: ${this.saveData.currencies.gachaTicket.toLocaleString('id-ID')}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: '#38bdf8',
+          },
+        )
+        .setOrigin(0.5);
+      ticketItems.push(ticketTxt);
+    }
 
-    const gemTxt = this.add
-      .text(1140, 32, `Gem: ${this.saveData.currencies.gem.toLocaleString('id-ID')}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#a78bfa',
-      })
-      .setOrigin(0.5);
+    const gemItems: Phaser.GameObjects.GameObject[] = [];
+    if (this.textures.exists('gem-icon')) {
+      const gemIcon = this.add.image(1115, 32, 'gem-icon').setDisplaySize(28, 28);
+      const gemTxt = this.add
+        .text(1135, 32, this.saveData.currencies.gem.toLocaleString('id-ID'), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#a78bfa',
+        })
+        .setOrigin(0, 0.5);
+      gemItems.push(gemIcon, gemTxt);
+    } else {
+      const gemTxt = this.add
+        .text(1140, 32, `Gem: ${this.saveData.currencies.gem.toLocaleString('id-ID')}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#a78bfa',
+        })
+        .setOrigin(0.5);
+      gemItems.push(gemTxt);
+    }
 
-    root.add([backLobbyBtn, backLobbyLbl, backCityBtn, backCityLbl, title, ticketTxt, gemTxt]);
+    root.add([title, ...ticketItems, ...gemItems]);
   }
 
   private renderPoolTabs(root: Phaser.GameObjects.Container): void {
@@ -132,42 +147,27 @@ export class GachaScene extends Phaser.Scene {
       const unlocked = isGachaPoolUnlocked(pool, this.saveData);
       const active = pool.id === this.selectedPoolId;
 
-      const btn = this.add
-        .rectangle(
-          x,
-          y,
-          tabW,
-          46,
-          !unlocked ? 0x161d2e : active ? 0x3b5bdb : 0x1a243b,
-        )
-        .setStrokeStyle(2, active ? 0xffd166 : 0x334155)
-        .setInteractive({ useHandCursor: true });
-
       const labelText = unlocked
         ? pool.nama
         : `🔒 ${pool.nama} (Clear ${pool.requiredClearedStageId})`;
 
-      const lbl = this.add
-        .text(x, y, labelText, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: !unlocked ? '#64748b' : active ? '#ffffff' : '#cbd5e1',
-        })
-        .setOrigin(0.5);
-
-      btn.on('pointerdown', () => {
-        if (!unlocked) {
-          this.showToast(
-            `Selesaikan stage ${pool.requiredClearedStageId} untuk membuka ${pool.nama}.`,
-          );
-          return;
-        }
-        this.selectedPoolId = pool.id;
-        this.rebuildUI();
+      createRpgButton(this, x, y, tabW, 46, labelText, {
+        variant: active ? 'gold' : 'neutral',
+        disabled: !unlocked,
+        fontSize: '14px',
+        radius: 10,
+        container: root,
+        onClick: () => {
+          if (!unlocked) {
+            this.showToast(
+              `Selesaikan stage ${pool.requiredClearedStageId} untuk membuka ${pool.nama}.`,
+            );
+            return;
+          }
+          this.selectedPoolId = pool.id;
+          this.rebuildUI();
+        },
       });
-
-      root.add([btn, lbl]);
     });
   }
 
@@ -178,10 +178,13 @@ export class GachaScene extends Phaser.Scene {
     const cfg = this.gameData.gachaConfig;
     const rates = getPoolRates(pool, this.gameData);
 
-    const panelBg = this.add
-      .rectangle(GAME_WIDTH / 2, 240, GAME_WIDTH - 80, 198, 0x151e33, 0.95)
-      .setStrokeStyle(1.5, 0x2b3654);
-    root.add(panelBg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 240, GAME_WIDTH - 80, 198, {
+      fill: 0x141822,
+      borderColor: 0x454f66,
+      radius: 12,
+      corners: true,
+      container: root,
+    });
 
     root.add(
       this.add
@@ -229,23 +232,16 @@ export class GachaScene extends Phaser.Scene {
       let fx = 80;
       for (const el of this.gameData.elements.elements) {
         const isFocus = el.id === this.focusElement;
-        const eBtn = this.add
-          .rectangle(fx + 38, 256, 72, 26, isFocus ? 0x2563eb : 0x1e2942)
-          .setStrokeStyle(1, isFocus ? 0xffd166 : 0x475569)
-          .setInteractive({ useHandCursor: true });
-        const eTxt = this.add
-          .text(fx + 38, 256, el.nama, {
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: '#ffffff',
-          })
-          .setOrigin(0.5);
-        eBtn.on('pointerdown', () => {
-          this.focusElement = el.id;
-          this.rebuildUI();
+        createRpgButton(this, fx + 38, 256, 72, 26, el.nama, {
+          variant: isFocus ? 'gold' : 'neutral',
+          fontSize: '12px',
+          radius: 6,
+          container: root,
+          onClick: () => {
+            this.focusElement = el.id;
+            this.rebuildUI();
+          },
         });
-        root.add([eBtn, eTxt]);
         fx += 80;
       }
     }
@@ -288,21 +284,20 @@ export class GachaScene extends Phaser.Scene {
     ];
 
     for (const pb of pullButtons) {
-      const btn = this.add
-        .rectangle(pb.x, 304, 240, 46, pb.color)
-        .setStrokeStyle(2, 0xffd166)
-        .setInteractive({ useHandCursor: true });
-      const txt = this.add
-        .text(pb.x, 304, pb.label, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0.5);
-
-      btn.on('pointerdown', () => this.executePull(pb.count, pb.currency));
-      root.add([btn, txt]);
+      const variant =
+        pb.currency === 'gem'
+          ? pb.count === 10
+            ? 'amber'
+            : 'violet'
+          : pb.count === 10
+            ? 'gold'
+            : 'primary';
+      createRpgButton(this, pb.x, 304, 240, 46, pb.label, {
+        variant,
+        fontSize: '14px',
+        container: root,
+        onClick: () => this.executePull(pb.count, pb.currency),
+      });
     }
   }
 
@@ -327,10 +322,13 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private renderResultsPanel(root: Phaser.GameObjects.Container): void {
-    const panelBg = this.add
-      .rectangle(GAME_WIDTH / 2, 524, GAME_WIDTH - 80, 330, 0x11192d, 0.95)
-      .setStrokeStyle(1.5, 0x2b3654);
-    root.add(panelBg);
+    drawRpgPanel(this, GAME_WIDTH / 2, 524, GAME_WIDTH - 80, 330, {
+      fill: 0x11151f,
+      borderColor: 0x454f66,
+      radius: 12,
+      corners: true,
+      container: root,
+    });
 
     if (this.lastResults.length === 0) {
       root.add(
@@ -372,13 +370,21 @@ export class GachaScene extends Phaser.Scene {
         elDef?.color ?? '#8899aa',
       ).color;
 
-      const card = this.add
-        .rectangle(x, y, cardW, cardH, 0x1a243b)
-        .setStrokeStyle(2.5, borderColor);
+      const card = drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: 0x171c28,
+        borderColor,
+        borderWidth: 2,
+        radius: 10,
+      });
 
-      const avatar = this.add
-        .rectangle(x - 68, y - 10, 44, 44, elColor)
-        .setStrokeStyle(1.5, 0xffffff);
+      const avatar = drawRpgPanel(this, x - 68, y - 10, 44, 44, {
+        fill: elColor,
+        shadeColor: 0x000000,
+        borderColor: 0xe2e8f0,
+        borderWidth: 1.5,
+        radius: 8,
+        shadow: false,
+      });
 
       const nameTxt = this.add
         .text(x - 36, y - 28, item.hero.nama, {
