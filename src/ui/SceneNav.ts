@@ -178,7 +178,12 @@ export function createBottomNavBar(
         openSettingsModal(scene);
         return;
       }
-      const targetScene = item.id === 'City' ? SceneKey.Lobby : SceneKey[item.id];
+      const targetScene =
+        item.id === 'City'
+          ? SceneKey.Lobby
+          : item.id === 'Hero'
+            ? SceneKey.HeroList
+            : SceneKey[item.id];
       if (scene.scene.key !== targetScene) {
         scene.scene.start(targetScene);
       }

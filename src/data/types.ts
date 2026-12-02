@@ -88,6 +88,10 @@ export interface RarityDef {
   nama: string;
   warna: string;
   colorHex: string;
+  glowHex?: string;
+  bgTopHex?: string;
+  bgBottomHex?: string;
+  stars?: number;
   gachaRate: number;
   maxLevel: number;
   gearSlots: number;
@@ -115,6 +119,7 @@ export interface HeroDef {
   baseStats: HeroBaseStats;
   ultimateName: string;
   ultimateDescription: string;
+  artworkUrl?: string;
 }
 
 export interface HeroesData {
