@@ -9,6 +9,10 @@ import {
 import { loadGameData } from '../data/loader';
 import type { ElementId, GachaPoolId, GameDataBundle } from '../data/types';
 import { loadSave, saveProgress, type SaveData } from '../save/saveManager';
+import {
+  RARITY_ORDER,
+  showGachaRevealOverlay,
+} from '../ui/gachaRevealOverlay';
 import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 
 export class GachaScene extends Phaser.Scene {
@@ -20,6 +24,7 @@ export class GachaScene extends Phaser.Scene {
   private lastResults: GachaPullResultItem[] = [];
 
   private contentContainer?: Phaser.GameObjects.Container;
+  private modalContainer?: Phaser.GameObjects.Container;
   private toastText?: Phaser.GameObjects.Text;
 
   constructor() {
@@ -32,7 +37,7 @@ export class GachaScene extends Phaser.Scene {
     this.lastResults = [];
 
     this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x101728)
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0b0f1d)
       .setOrigin(0.5);
 
     this.rebuildUI();
@@ -46,17 +51,16 @@ export class GachaScene extends Phaser.Scene {
     this.contentContainer = root;
 
     this.renderTopBar(root);
-    this.renderPoolTabs(root);
-    this.renderBannerAndPullButtons(root);
-    this.renderResultsPanel(root);
+    this.renderLeftSidebar(root);
+    this.renderSummonStage(root);
   }
 
   private renderTopBar(root: Phaser.GameObjects.Container): void {
     drawRpgPanel(this, GAME_WIDTH / 2, 32, GAME_WIDTH + 4, 64, {
-      fill: 0x0e1118,
+      fill: 0x0d1220,
       fillAlpha: 0.96,
       shadeColor: 0x07090d,
-      borderColor: 0x454f66,
+      borderColor: 0x3b486b,
       radius: 0,
       shadow: false,
       container: root,
@@ -70,235 +74,368 @@ export class GachaScene extends Phaser.Scene {
     });
 
     const title = this.add
-      .text(164, 32, 'Gacha Summon', {
+      .text(154, 32, 'Summon', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '22px',
+        fontSize: '24px',
         fontStyle: 'bold',
-        color: '#ffd166',
+        color: '#f8fafc',
       })
       .setOrigin(0, 0.5);
+    root.add(title);
 
-    const ticketItems: Phaser.GameObjects.GameObject[] = [];
-    if (this.textures.exists('ticket-icon')) {
-      const ticketIcon = this.add.image(905, 32, 'ticket-icon').setDisplaySize(28, 28);
-      const ticketTxt = this.add
-        .text(925, 32, this.saveData.currencies.gachaTicket.toLocaleString('id-ID'), {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#38bdf8',
-        })
-        .setOrigin(0, 0.5);
-      ticketItems.push(ticketIcon, ticketTxt);
-    } else {
-      const ticketTxt = this.add
-        .text(
-          930,
-          32,
-          `Ticket: ${this.saveData.currencies.gachaTicket.toLocaleString('id-ID')}`,
-          {
+    // Top-right Ticket & Gem currency pills
+    const pills: {
+      x: number;
+      iconKey: string;
+      label: string;
+      value: number;
+      color: string;
+      borderColor: number;
+    }[] = [
+      {
+        x: 960,
+        iconKey: 'ticket-icon',
+        label: 'Ticket',
+        value: this.saveData.currencies.gachaTicket,
+        color: '#7dd3fc',
+        borderColor: 0x3b5f7a,
+      },
+      {
+        x: 1150,
+        iconKey: 'gem-icon',
+        label: 'Gem',
+        value: this.saveData.currencies.gem,
+        color: '#c4b5fd',
+        borderColor: 0x5b4b7a,
+      },
+    ];
+
+    for (const p of pills) {
+      drawRpgPanel(this, p.x, 32, 170, 38, {
+        fill: 0x151b2c,
+        borderColor: p.borderColor,
+        borderWidth: 1.5,
+        radius: 10,
+        shadow: false,
+        container: root,
+      });
+      if (this.textures.exists(p.iconKey)) {
+        root.add(this.add.image(p.x - 58, 32, p.iconKey).setDisplaySize(26, 26));
+      } else {
+        root.add(
+          this.add
+            .text(p.x - 72, 32, p.label, {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: p.color,
+            })
+            .setOrigin(0, 0.5),
+        );
+      }
+      root.add(
+        this.add
+          .text(p.x + 68, 32, p.value.toLocaleString('en-US'), {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: '16px',
+            fontSize: '15px',
             fontStyle: 'bold',
-            color: '#38bdf8',
-          },
-        )
-        .setOrigin(0.5);
-      ticketItems.push(ticketTxt);
+            color: '#f1f5f9',
+          })
+          .setOrigin(1, 0.5),
+      );
     }
-
-    const gemItems: Phaser.GameObjects.GameObject[] = [];
-    if (this.textures.exists('gem-icon')) {
-      const gemIcon = this.add.image(1115, 32, 'gem-icon').setDisplaySize(28, 28);
-      const gemTxt = this.add
-        .text(1135, 32, this.saveData.currencies.gem.toLocaleString('id-ID'), {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#a78bfa',
-        })
-        .setOrigin(0, 0.5);
-      gemItems.push(gemIcon, gemTxt);
-    } else {
-      const gemTxt = this.add
-        .text(1140, 32, `Gem: ${this.saveData.currencies.gem.toLocaleString('id-ID')}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#a78bfa',
-        })
-        .setOrigin(0.5);
-      gemItems.push(gemTxt);
-    }
-
-    root.add([title, ...ticketItems, ...gemItems]);
   }
 
-  private renderPoolTabs(root: Phaser.GameObjects.Container): void {
+  private renderLeftSidebar(root: Phaser.GameObjects.Container): void {
+    const sideX = 132;
+    const sideW = 236;
+    drawRpgPanel(this, sideX, 390, sideW, 620, {
+      fill: 0x101729,
+      fillAlpha: 0.94,
+      borderColor: 0x2c3b5e,
+      borderWidth: 1.5,
+      radius: 12,
+      container: root,
+    });
+
     const pools = this.gameData.gachaConfig.pools;
-    const tabW = 360;
-    const gap = 24;
-    const totalW = pools.length * tabW + (pools.length - 1) * gap;
-    const startX = (GAME_WIDTH - totalW) / 2 + tabW / 2;
+    const tabH = 92;
+    const gap = 14;
+    const startY = 138;
 
     pools.forEach((pool, idx) => {
-      const x = startX + idx * (tabW + gap);
-      const y = 98;
+      const y = startY + idx * (tabH + gap);
       const unlocked = isGachaPoolUnlocked(pool, this.saveData);
       const active = pool.id === this.selectedPoolId;
 
-      const labelText = unlocked
-        ? pool.nama
-        : `🔒 ${pool.nama} (Clear ${pool.requiredClearedStageId})`;
-
-      createRpgButton(this, x, y, tabW, 46, labelText, {
-        variant: active ? 'gold' : 'neutral',
-        disabled: !unlocked,
-        fontSize: '14px',
-        radius: 10,
+      const card = drawRpgPanel(this, sideX, y, sideW - 20, tabH, {
+        fill: active ? 0x9a5b1a : unlocked ? 0x18233c : 0x121826,
+        shadeColor: active ? 0x5c340b : 0x0c111d,
+        borderColor: active ? 0xffd166 : unlocked ? 0x3b4d75 : 0x263047,
+        borderWidth: active ? 2 : 1.5,
+        radius: 12,
+        corners: active,
         container: root,
-        onClick: () => {
-          if (!unlocked) {
-            this.showToast(
-              `Selesaikan stage ${pool.requiredClearedStageId} untuk membuka ${pool.nama}.`,
-            );
-            return;
-          }
-          this.selectedPoolId = pool.id;
-          this.rebuildUI();
-        },
       });
+
+      const titleTxt = this.add
+        .text(sideX - 92, y - 16, pool.nama, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: active ? '#fffbeb' : unlocked ? '#e2e8f0' : '#64748b',
+        })
+        .setOrigin(0, 0.5);
+
+      const subText = unlocked
+        ? `Tickets: ${this.saveData.currencies.gachaTicket}`
+        : `Locked • Clear ${pool.requiredClearedStageId}`;
+
+      const subTxt = this.add
+        .text(sideX - 92, y + 16, subText, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          color: active ? '#fde68a' : unlocked ? '#94a3b8' : '#475569',
+        })
+        .setOrigin(0, 0.5);
+
+      const hit = this.add
+        .rectangle(sideX, y, sideW - 20, tabH, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+
+      hit.on('pointerdown', () => {
+        if (!unlocked) {
+          this.showToast(
+            `Clear stage ${pool.requiredClearedStageId} to unlock ${pool.nama}.`,
+          );
+          return;
+        }
+        this.selectedPoolId = pool.id;
+        this.rebuildUI();
+      });
+
+      root.add([card, titleTxt, subTxt, hit]);
     });
   }
 
-  private renderBannerAndPullButtons(root: Phaser.GameObjects.Container): void {
+  private renderSummonStage(root: Phaser.GameObjects.Container): void {
     const pool = this.gameData.gachaConfig.pools.find(
       (p) => p.id === this.selectedPoolId,
     )!;
     const cfg = this.gameData.gachaConfig;
     const rates = getPoolRates(pool, this.gameData);
 
-    drawRpgPanel(this, GAME_WIDTH / 2, 240, GAME_WIDTH - 80, 198, {
-      fill: 0x141822,
-      borderColor: 0x454f66,
-      radius: 12,
+    const cx = 764;
+    const stageW = 988;
+    const stageH = 620;
+
+    drawRpgPanel(this, cx, 390, stageW, stageH, {
+      fill: 0x151129,
+      shadeColor: 0x0c0a1a,
+      borderColor: 0x4b3f72,
+      borderWidth: 2,
+      radius: 14,
       corners: true,
       container: root,
     });
 
+    // Atmospheric cosmic/summon glow at center
+    const glow = this.add.graphics();
+    glow.fillStyle(0x6d28d9, 0.16);
+    glow.fillCircle(cx, 355, 220);
+    glow.fillStyle(0xa855f7, 0.12);
+    glow.fillCircle(cx, 355, 145);
+    glow.fillStyle(0x38bdf8, 0.08);
+    glow.fillCircle(cx, 355, 95);
+    root.add(glow);
+
+    // Top banner header & rates
     root.add(
       this.add
-        .text(80, 168, `${pool.nama} — ${pool.description}`, {
+        .text(cx, 114, pool.nama, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '17px',
+          fontSize: '26px',
           fontStyle: 'bold',
           color: '#ffd166',
         })
-        .setOrigin(0, 0.5),
+        .setOrigin(0.5),
+    );
+
+    root.add(
+      this.add
+        .text(cx, 146, pool.description, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5),
     );
 
     const rateLine = rates
       .map((r) => `${r.rarity.toUpperCase()} ${r.rate}%`)
-      .join(' • ');
+      .join('  •  ');
     root.add(
       this.add
-        .text(80, 196, `Rate: ${rateLine}   |   10x Jaminan Minimal 1 Rare+`, {
+        .text(cx, 174, `${rateLine}  |  10x Guaranteed Rare+`, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '13px',
-          color: '#cbd5e1',
+          fontSize: '12px',
+          color: '#94a3b8',
         })
-        .setOrigin(0, 0.5),
+        .setOrigin(0.5),
     );
 
+    // Pity badge on right side of banner
     const epicPity = this.saveData.gachaPity?.pullsSinceEpic ?? 0;
     const legendPity = this.saveData.gachaPity?.pullsSinceLegend ?? 0;
+    drawRpgPanel(this, 1138, 128, 214, 58, {
+      fill: 0x1d1836,
+      borderColor: 0x6d5ba3,
+      borderWidth: 1.5,
+      radius: 10,
+      shadow: false,
+      container: root,
+    });
     root.add(
       this.add
         .text(
-          80,
-          224,
-          `Pity: Epic ${epicPity}/${cfg.epicPityPulls}   •   Legend ${legendPity}/${cfg.legendPityPulls}`,
+          1138,
+          128,
+          `Epic Pity: ${epicPity}/${cfg.epicPityPulls}\nLegend Pity: ${legendPity}/${cfg.legendPityPulls}`,
           {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: '14px',
+            fontSize: '12px',
             fontStyle: 'bold',
-            color: '#8ecae6',
+            color: '#c4b5fd',
+            align: 'center',
           },
         )
-        .setOrigin(0, 0.5),
+        .setOrigin(0.5),
     );
 
+    // Element focus selector when Element Focus pool is active
     if (pool.id === 'element') {
-      let fx = 80;
-      for (const el of this.gameData.elements.elements) {
+      const els = this.gameData.elements.elements;
+      const elW = 86;
+      const elGap = 10;
+      const elStartX = cx - ((els.length * elW + (els.length - 1) * elGap) / 2) + elW / 2;
+      els.forEach((el, idx) => {
         const isFocus = el.id === this.focusElement;
-        createRpgButton(this, fx + 38, 256, 72, 26, el.nama, {
+        createRpgButton(this, elStartX + idx * (elW + elGap), 214, elW, 30, el.nama, {
           variant: isFocus ? 'gold' : 'neutral',
           fontSize: '12px',
-          radius: 6,
+          radius: 8,
           container: root,
           onClick: () => {
             this.focusElement = el.id;
             this.rebuildUI();
           },
         });
-        fx += 80;
-      }
-    }
-
-    const pullButtons: {
-      x: number;
-      label: string;
-      count: 1 | 10;
-      currency: 'ticket' | 'gem';
-      color: number;
-    }[] = [
-      {
-        x: 220,
-        label: `1x Pull (${cfg.ticketCostPerPull} Ticket)`,
-        count: 1,
-        currency: 'ticket',
-        color: 0x0284c7,
-      },
-      {
-        x: 490,
-        label: `1x Pull (${cfg.gemCostPerPull} Gem)`,
-        count: 1,
-        currency: 'gem',
-        color: 0x7c3aed,
-      },
-      {
-        x: 780,
-        label: `10x Pull (${cfg.ticketCostPerPull * 10} Ticket)`,
-        count: 10,
-        currency: 'ticket',
-        color: 0x059669,
-      },
-      {
-        x: 1060,
-        label: `10x Pull (${cfg.gemCostPerPull * 10} Gem)`,
-        count: 10,
-        currency: 'gem',
-        color: 0xb45309,
-      },
-    ];
-
-    for (const pb of pullButtons) {
-      const variant =
-        pb.currency === 'gem'
-          ? pb.count === 10
-            ? 'amber'
-            : 'violet'
-          : pb.count === 10
-            ? 'gold'
-            : 'primary';
-      createRpgButton(this, pb.x, 304, 240, 46, pb.label, {
-        variant,
-        fontSize: '14px',
-        container: root,
-        onClick: () => this.executePull(pb.count, pb.currency),
       });
     }
+
+    // Center featured emblem
+    const emblem = drawRpgPanel(this, cx, 355, 164, 164, {
+      fill: 0x221b42,
+      borderColor: 0xffd166,
+      borderWidth: 2.5,
+      radius: 82,
+      container: root,
+    });
+    root.add(emblem);
+    root.add(
+      this.add
+        .text(cx, 344, '★', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '64px',
+          color: '#ffd166',
+        })
+        .setOrigin(0.5),
+    );
+    root.add(
+      this.add
+        .text(cx, 404, '★★★★★', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '18px',
+          color: '#fde047',
+        })
+        .setOrigin(0.5),
+    );
+
+    drawRpgPanel(this, cx, 474, 280, 42, {
+      fill: 0x251f47,
+      borderColor: 0x8b5cf6,
+      borderWidth: 1.5,
+      radius: 21,
+      shadow: false,
+      container: root,
+    });
+    root.add(
+      this.add
+        .text(cx, 474, pool.nama, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '17px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+        })
+        .setOrigin(0.5),
+    );
+
+    createRpgButton(this, 1138, 186, 160, 34, 'Drop List', {
+      variant: 'neutral',
+      fontSize: '12px',
+      radius: 8,
+      container: root,
+      onClick: () => this.openDropListModal(),
+    });
+
+    // Two Summon buttons at bottom-center: Gem by default, automatically Ticket when player has enough tickets
+    this.renderAutoSummonButton(root, cx - 146, 616, 1, 'primary');
+    this.renderAutoSummonButton(root, cx + 146, 616, 10, 'gold');
+  }
+
+  private renderAutoSummonButton(
+    root: Phaser.GameObjects.Container,
+    x: number,
+    y: number,
+    count: 1 | 10,
+    variant: 'primary' | 'gold',
+  ): void {
+    const cfg = this.gameData.gachaConfig;
+    const ticketCost = cfg.ticketCostPerPull * count;
+    const gemCost = cfg.gemCostPerPull * count;
+    const hasEnoughTickets = this.saveData.currencies.gachaTicket >= ticketCost;
+
+    const currency: 'ticket' | 'gem' = hasEnoughTickets ? 'ticket' : 'gem';
+    const cost = hasEnoughTickets ? ticketCost : gemCost;
+    const iconKey = hasEnoughTickets ? 'ticket-icon' : 'gem-icon';
+    const timeLabel = count === 1 ? '1 Time' : '10 Times';
+
+    createRpgButton(this, x, y, 256, 56, '', {
+      variant,
+      radius: 10,
+      container: root,
+      onClick: () => this.executePull(count, currency),
+    });
+
+    if (this.textures.exists(iconKey)) {
+      root.add(this.add.image(x - 74, y, iconKey).setDisplaySize(30, 30));
+    }
+
+    root.add(
+      this.add
+        .text(
+          x - 48,
+          y,
+          `${cost.toLocaleString('en-US')}   ${timeLabel}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '17px',
+            fontStyle: 'bold',
+            color: '#ffffff',
+          },
+        )
+        .setOrigin(0, 0.5),
+    );
   }
 
   private executePull(count: 1 | 10, currency: 'ticket' | 'gem'): void {
@@ -317,110 +454,142 @@ export class GachaScene extends Phaser.Scene {
     }
 
     this.saveData = saveProgress(res.save);
-    this.lastResults = res.results;
+    this.lastResults = [...res.results].sort(
+      (a, b) => RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity],
+    );
     this.rebuildUI();
+    showGachaRevealOverlay(this, this.lastResults, this.gameData);
   }
 
-  private renderResultsPanel(root: Phaser.GameObjects.Container): void {
-    drawRpgPanel(this, GAME_WIDTH / 2, 524, GAME_WIDTH - 80, 330, {
-      fill: 0x11151f,
-      borderColor: 0x454f66,
-      radius: 12,
-      corners: true,
-      container: root,
-    });
-
-    if (this.lastResults.length === 0) {
-      root.add(
-        this.add
-          .text(GAME_WIDTH / 2, 524, 'Tekan tombol Pull di atas untuk memanggil hero!', {
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '16px',
-            color: '#94a3b8',
-          })
-          .setOrigin(0.5),
-      );
-      return;
+  private openDropListModal(): void {
+    if (this.modalContainer) {
+      this.modalContainer.destroy();
     }
 
+    const container = this.add.container(0, 0).setDepth(140);
+    this.modalContainer = container;
+
+    const pool = this.gameData.gachaConfig.pools.find(
+      (p) => p.id === this.selectedPoolId,
+    )!;
+    const rates = getPoolRates(pool, this.gameData);
+    const rateMap = new Map(rates.map((r) => [r.rarity, r.rate]));
     const rarityMap = new Map(this.gameData.rarity.rarities.map((r) => [r.id, r]));
-    const elementMap = new Map(this.gameData.elements.elements.map((e) => [e.id, e]));
 
-    const cols = 5;
-    const cardW = 212;
-    const cardH = 128;
-    const gapX = 20;
-    const gapY = 20;
-    const totalW = cols * cardW + (cols - 1) * gapX;
-    const startX = (GAME_WIDTH - totalW) / 2 + cardW / 2;
-    const startY = this.lastResults.length === 1 ? 524 : 448;
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.82)
+      .setInteractive();
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 760, 520, {
+      fill: 0x131826,
+      borderColor: 0xc99a49,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
 
-    this.lastResults.forEach((item, idx) => {
-      const col = this.lastResults.length === 1 ? 2 : idx % cols;
-      const row = Math.floor(idx / cols);
-      const x = startX + col * (cardW + gapX);
-      const y = startY + row * (cardH + gapY);
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 224, `${pool.nama} — Obtainable Rewards`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '21px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
 
-      const rarityDef = rarityMap.get(item.rarity);
-      const elDef = elementMap.get(item.hero.element);
-      const borderColor = Phaser.Display.Color.HexStringToColor(
-        rarityDef?.colorHex ?? '#9aa5b1',
-      ).color;
-      const elColor = Phaser.Display.Color.HexStringToColor(
-        elDef?.color ?? '#8899aa',
-      ).color;
+    const subtitle = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 196,
+        pool.id === 'element'
+          ? `Focused Element: ${this.focusElement.toUpperCase()}  •  Duplicate heroes convert to Fragments`
+          : 'All heroes below can be summoned  •  Duplicate heroes convert to Fragments',
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          color: '#94a3b8',
+        },
+      )
+      .setOrigin(0.5);
 
-      const card = drawRpgPanel(this, x, y, cardW, cardH, {
-        fill: 0x171c28,
-        borderColor,
-        borderWidth: 2,
-        radius: 10,
-      });
+    container.add([backdrop, panel, title, subtitle]);
 
-      const avatar = drawRpgPanel(this, x - 68, y - 10, 44, 44, {
-        fill: elColor,
-        shadeColor: 0x000000,
-        borderColor: 0xe2e8f0,
+    const tiers = (['legend', 'epic', 'rare', 'uncommon', 'common'] as const);
+    let rowY = GAME_HEIGHT / 2 - 144;
+
+    for (const rId of tiers) {
+      const rDef = rarityMap.get(rId);
+      const rate = rateMap.get(rId) ?? 0;
+      const allTierHeroes = this.gameData.heroes.heroes.filter(
+        (h) => h.rarity === rId,
+      );
+      const filteredHeroes =
+        pool.id === 'element'
+          ? allTierHeroes.filter((h) => h.element === this.focusElement)
+          : allTierHeroes;
+      const displayHeroes =
+        filteredHeroes.length > 0 ? filteredHeroes : allTierHeroes;
+
+      const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 700, 62, {
+        fill: 0x192033,
+        borderColor: Phaser.Display.Color.HexStringToColor(
+          rDef?.colorHex ?? '#9aa5b1',
+        ).color,
         borderWidth: 1.5,
-        radius: 8,
+        radius: 10,
         shadow: false,
       });
 
-      const nameTxt = this.add
-        .text(x - 36, y - 28, item.hero.nama, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '15px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0, 0.5);
-
-      const rarityTxt = this.add
-        .text(x - 36, y - 6, `${rarityDef?.nama ?? item.rarity} • ${item.hero.role}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '12px',
-          color: rarityDef?.colorHex ?? '#cbd5e1',
-        })
-        .setOrigin(0, 0.5);
-
-      const statusTxt = this.add
+      const tierTxt = this.add
         .text(
-          x,
-          y + 36,
-          item.isDuplicate
-            ? `Duplikat → +${item.fragmentsAdded} Fragmen`
-            : '★ HERO BARU!',
+          GAME_WIDTH / 2 - 330,
+          rowY,
+          `${(rDef?.nama ?? rId).toUpperCase()}\n${rate}%`,
           {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: '12px',
+            fontSize: '13px',
             fontStyle: 'bold',
-            color: item.isDuplicate ? '#ffd166' : '#06d6a0',
+            color: rDef?.colorHex ?? '#cbd5e1',
           },
         )
-        .setOrigin(0.5);
+        .setOrigin(0, 0.5);
 
-      root.add([card, avatar, nameTxt, rarityTxt, statusTxt]);
-    });
+      const heroListStr =
+        displayHeroes.length > 0
+          ? displayHeroes
+              .map((h) => `${h.nama} (${h.element} • ${h.role})`)
+              .join(',   ')
+          : 'No heroes in this tier';
+
+      const heroesTxt = this.add
+        .text(GAME_WIDTH / 2 - 210, rowY, heroListStr, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          color: '#e2e8f0',
+          wordWrap: { width: 530 },
+        })
+        .setOrigin(0, 0.5);
+
+      container.add([rowBox, tierTxt, heroesTxt]);
+      rowY += 72;
+    }
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 224,
+      150,
+      40,
+      'Close',
+      {
+        variant: 'neutral',
+        fontSize: '14px',
+        container,
+        onClick: () => {
+          container.destroy();
+          this.modalContainer = undefined;
+        },
+      },
+    );
   }
 
   private showToast(message: string): void {

@@ -8,8 +8,10 @@ import {
   getHeroMaxLevel,
   getHeroStatsAtLevel,
   getHeroUpgradeCost,
+  getMaxAffordableHeroUpgrade,
   getRequiredExpForLevel,
   upgradeHeroLevel,
+  upgradeHeroMaxLevel,
 } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
 import type {
@@ -563,23 +565,23 @@ export class HeroScene extends Phaser.Scene {
 
     // Assign to selected formation slot button
     const slotLabel = this.selectedSlot < 2 ? `Depan ${this.selectedSlot + 1}` : `Belakang ${this.selectedSlot - 1}`;
-    createRpgButton(this, 850, 598, 210, 44, `Pasang ke ${slotLabel}`, {
+    createRpgButton(this, 816, 598, 160, 44, `Pasang: ${slotLabel}`, {
       variant: 'primary',
-      fontSize: '14px',
+      fontSize: '13px',
       container: root,
       onClick: () => {
         this.assignHeroToSelectedSlot(def.id);
       },
     });
 
-    // Upgrade Level button
+    // Upgrade +1 Level button
     const isMax = owned.level >= maxLv;
     const canAfford = !isMax && this.saveData.currencies.gold >= cost.gold;
 
     const upgLabel = isMax
-      ? 'Level Maksimal'
-      : `Upgrade Lv (${cost.gold.toLocaleString('id-ID')} Gold)`;
-    createRpgButton(this, 1110, 598, 232, 44, upgLabel, {
+      ? 'Max Level'
+      : `Upgrade (${cost.gold.toLocaleString('id-ID')})`;
+    createRpgButton(this, 986, 598, 160, 44, upgLabel, {
       variant: canAfford ? 'success' : 'neutral',
       disabled: !canAfford && isMax,
       fontSize: '13px',
@@ -592,6 +594,31 @@ export class HeroScene extends Phaser.Scene {
         }
         this.saveData = saveProgress(res.save);
         this.showToast(`${def.nama} naik ke Lv.${res.newLevel}!`);
+        this.rebuildUI();
+      },
+    });
+
+    // Upgrade Max button (as many levels as Gold allows)
+    const maxPlan = getMaxAffordableHeroUpgrade(this.saveData, def.id, this.gameData);
+    const canAffordMax = !isMax && maxPlan.levelsGained > 0;
+    const maxLabel = isMax
+      ? 'Max Level'
+      : canAffordMax
+        ? `Max +${maxPlan.levelsGained} Lv`
+        : 'Upgrade Max';
+    createRpgButton(this, 1156, 598, 160, 44, maxLabel, {
+      variant: canAffordMax ? 'gold' : 'neutral',
+      disabled: !canAffordMax,
+      fontSize: '13px',
+      container: root,
+      onClick: () => {
+        const res = upgradeHeroMaxLevel(this.saveData, def.id, this.gameData);
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        this.showToast(`${def.nama} naik ke Lv.${res.newLevel} (-${res.cost.gold.toLocaleString('id-ID')} Gold)!`);
         this.rebuildUI();
       },
     });

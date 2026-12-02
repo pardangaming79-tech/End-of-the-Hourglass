@@ -142,6 +142,91 @@ export function upgradeHeroLevel(
   return { ok: true, save: nextSave, newLevel: owned.level + 1, cost };
 }
 
+export interface MaxAffordableUpgrade {
+  targetLevel: number;
+  levelsGained: number;
+  totalGold: number;
+}
+
+/**
+ * Calculates the maximum hero level affordable with current Gold up to maxLevel.
+ */
+export function getMaxAffordableHeroUpgrade(
+  save: SaveData,
+  heroId: string,
+  data: GameDataBundle,
+): MaxAffordableUpgrade {
+  const owned = save.heroes.find((h) => h.heroId === heroId);
+  if (!owned) {
+    return { targetLevel: 1, levelsGained: 0, totalGold: 0 };
+  }
+
+  const maxLevel = getHeroMaxLevel(heroId, data);
+  let level = owned.level;
+  let remainingGold = save.currencies.gold;
+  let totalGold = 0;
+
+  while (level < maxLevel) {
+    const stepCost = getHeroUpgradeCost(level, data);
+    if (remainingGold < stepCost.gold) break;
+    remainingGold -= stepCost.gold;
+    totalGold += stepCost.gold;
+    level += 1;
+  }
+
+  return {
+    targetLevel: level,
+    levelsGained: level - owned.level,
+    totalGold,
+  };
+}
+
+/**
+ * Upgrades a hero as many levels as affordable with current Gold (up to maxLevel).
+ */
+export function upgradeHeroMaxLevel(
+  save: SaveData,
+  heroId: string,
+  data: GameDataBundle,
+): UpgradeResult {
+  const heroIdx = save.heroes.findIndex((h) => h.heroId === heroId);
+  if (heroIdx === -1) {
+    return { ok: false, reason: 'Hero tidak ditemukan di koleksi.' };
+  }
+
+  const owned = save.heroes[heroIdx];
+  const maxLevel = getHeroMaxLevel(heroId, data);
+  if (owned.level >= maxLevel) {
+    return { ok: false, reason: `Sudah mencapai level maksimal (${maxLevel}).` };
+  }
+
+  const plan = getMaxAffordableHeroUpgrade(save, heroId, data);
+  if (plan.levelsGained <= 0) {
+    const nextCost = getHeroUpgradeCost(owned.level, data);
+    return { ok: false, reason: `Gold tidak cukup (butuh ${nextCost.gold}).` };
+  }
+
+  const updatedHeroes = save.heroes.map((h, idx) =>
+    idx === heroIdx ? { ...h, level: plan.targetLevel } : h,
+  );
+
+  const nextSave: SaveData = {
+    ...save,
+    currencies: {
+      ...save.currencies,
+      gold: save.currencies.gold - plan.totalGold,
+    },
+    heroes: updatedHeroes,
+  };
+
+  return {
+    ok: true,
+    save: nextSave,
+    newLevel: plan.targetLevel,
+    cost: { gold: plan.totalGold, expMaterial: 0 },
+  };
+}
+
 export interface PlayerLevelUpReward {
   gold: number;
   gem: number;

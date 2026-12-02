@@ -7,6 +7,7 @@ import {
 } from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import {
+  calculateHeroPower,
   calculateTeamPower,
   getRequiredExpForLevel,
 } from '../core/powerCalculator';
@@ -17,6 +18,7 @@ import {
   saveProgress,
   type SaveData,
 } from '../save/saveManager';
+import { RARITY_ORDER } from '../ui/gachaRevealOverlay';
 import { createBottomNavBar } from '../ui/SceneNav';
 import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 
@@ -102,9 +104,19 @@ export class LobbyScene extends Phaser.Scene {
       corners: true,
     });
 
-    // Player portrait frame
+    // Player portrait frame (shows 1st favorite hero initial & element color if set)
+    const favId = this.saveData.favoriteHeroIds?.[0];
+    const favDef = favId
+      ? this.gameData.heroes.heroes.find((h) => h.id === favId)
+      : undefined;
+    const favElColor = favDef
+      ? Phaser.Display.Color.HexStringToColor(
+          this.gameData.elements.elements.find((e) => e.id === favDef.element)?.color ?? '#243b6b',
+        ).color
+      : 0x243b6b;
+
     drawRpgPanel(this, 58, 54, 54, 54, {
-      fill: 0x243b6b,
+      fill: favElColor,
       shadeColor: 0x162442,
       borderColor: 0xc99a49,
       borderWidth: 2,
@@ -112,7 +124,7 @@ export class LobbyScene extends Phaser.Scene {
       shadow: false,
     });
     this.add
-      .text(58, 54, 'P', {
+      .text(58, 54, favDef ? favDef.nama.charAt(0).toUpperCase() : 'P', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '24px',
         fontStyle: 'bold',
@@ -160,6 +172,14 @@ export class LobbyScene extends Phaser.Scene {
         color: '#ffd166',
       })
       .setOrigin(0, 0.5);
+
+    // Clickable hit area for Player Profile Modal
+    const profileHit = this.add
+      .rectangle(188, 54, 344, 78, 0x000000, 0)
+      .setInteractive({ useHandCursor: true });
+    profileHit.on('pointerdown', () => {
+      this.openPlayerProfileModal();
+    });
   }
 
   private renderTopRightCurrencies(): void {
@@ -664,6 +684,462 @@ export class LobbyScene extends Phaser.Scene {
           this.modalContainer = undefined;
           this.scene.restart();
         },
+      },
+    );
+  }
+
+  private toggleFavoriteHero(heroId: string): void {
+    const current = this.saveData.favoriteHeroIds ?? [];
+    const exists = current.includes(heroId);
+    let next: string[];
+
+    if (exists) {
+      next = current.filter((id) => id !== heroId);
+    } else {
+      if (current.length >= 4) {
+        this.showToast('Max 4 favorite heroes! Remove one first.');
+        return;
+      }
+      next = [...current, heroId];
+    }
+
+    this.saveData = saveProgress({
+      ...this.saveData,
+      favoriteHeroIds: next,
+    });
+    this.openPlayerProfileModal();
+  }
+
+  private openPlayerProfileModal(): void {
+    if (this.modalContainer) {
+      this.modalContainer.destroy();
+    }
+
+    const container = this.add.container(0, 0).setDepth(120);
+    this.modalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.82)
+      .setInteractive();
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 820, 560, {
+      fill: 0x131826,
+      borderColor: 0xc99a49,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
+
+    const teamPower = calculateTeamPower(this.saveData, this.gameData);
+    const totalOwned = this.saveData.heroes.length;
+    const totalHeroes = this.gameData.heroes.heroes.length;
+    const highestStage = this.saveData.stageProgress.highestClearedStageId ?? 'None';
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 246, 'Player Profile', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    const statsLine = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 216,
+        `Lv.${this.saveData.playerLevel}   •   Team Power: ${teamPower.toLocaleString('en-US')}   •   Heroes: ${totalOwned}/${totalHeroes}   •   Highest Stage: ${highestStage}`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          color: '#cbd5e1',
+        },
+      )
+      .setOrigin(0.5);
+
+    const favHeader = this.add
+      .text(GAME_WIDTH / 2 - 372, GAME_HEIGHT / 2 - 178, 'Favorite Heroes (Click slot to add or remove)', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      })
+      .setOrigin(0, 0.5);
+
+    container.add([backdrop, panel, title, statsLine, favHeader]);
+
+    const heroMap = new Map(this.gameData.heroes.heroes.map((h) => [h.id, h]));
+    const rarityMap = new Map(this.gameData.rarity.rarities.map((r) => [r.id, r]));
+    const elementMap = new Map(this.gameData.elements.elements.map((e) => [e.id, e]));
+    const favIds = (this.saveData.favoriteHeroIds ?? []).filter((id) =>
+      this.saveData.heroes.some((h) => h.heroId === id),
+    );
+
+    // Favorite Heroes Row (4 slots)
+    const favCardW = 176;
+    const favCardH = 104;
+    const favGap = 14;
+    const favStartX = GAME_WIDTH / 2 - ((4 * favCardW + 3 * favGap) / 2) + favCardW / 2;
+    const favY = GAME_HEIGHT / 2 - 104;
+
+    for (let i = 0; i < 4; i++) {
+      const fx = favStartX + i * (favCardW + favGap);
+      const heroId = favIds[i];
+      const owned = heroId ? this.saveData.heroes.find((h) => h.heroId === heroId) : undefined;
+      const def = heroId ? heroMap.get(heroId) : undefined;
+
+      if (owned && def) {
+        const rDef = rarityMap.get(def.rarity);
+        const eDef = elementMap.get(def.element);
+        const borderColor = Phaser.Display.Color.HexStringToColor(
+          rDef?.colorHex ?? '#9aa5b1',
+        ).color;
+        const elColor = Phaser.Display.Color.HexStringToColor(
+          eDef?.color ?? '#8899aa',
+        ).color;
+        const power = calculateHeroPower(owned, this.gameData);
+
+        const card = drawRpgPanel(this, fx, favY, favCardW, favCardH, {
+          fill: 0x1b2338,
+          borderColor,
+          borderWidth: 2,
+          radius: 10,
+          corners: true,
+        });
+        const badge = drawRpgPanel(this, fx - 54, favY - 12, 36, 36, {
+          fill: elColor,
+          shadeColor: 0x000000,
+          borderColor: 0xfef3c7,
+          borderWidth: 1.5,
+          radius: 8,
+          shadow: false,
+        });
+        const initial = this.add
+          .text(fx - 54, favY - 12, def.nama.charAt(0).toUpperCase(), {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: '#ffffff',
+          })
+          .setOrigin(0.5);
+        const nameTxt = this.add
+          .text(fx - 28, favY - 24, def.nama, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: '#ffffff',
+          })
+          .setOrigin(0, 0.5);
+        const infoTxt = this.add
+          .text(fx - 28, favY - 4, `Lv.${owned.level} • ${rDef?.nama ?? def.rarity}`, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '11px',
+            color: rDef?.colorHex ?? '#cbd5e1',
+          })
+          .setOrigin(0, 0.5);
+        const pwrTxt = this.add
+          .text(fx, favY + 30, `Power: ${power.toLocaleString('en-US')}   (Remove)`, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#fca5a5',
+          })
+          .setOrigin(0.5);
+
+        const hit = this.add
+          .rectangle(fx, favY, favCardW, favCardH, 0x000000, 0)
+          .setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', () => this.toggleFavoriteHero(def.id));
+        container.add([card, badge, initial, nameTxt, infoTxt, pwrTxt, hit]);
+      } else {
+        const emptyCard = drawRpgPanel(this, fx, favY, favCardW, favCardH, {
+          fill: 0x121724,
+          borderColor: 0x334155,
+          borderWidth: 1.5,
+          radius: 10,
+          shadow: false,
+        });
+        const plusTxt = this.add
+          .text(fx, favY, '+ Add Favorite', {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: '#64748b',
+          })
+          .setOrigin(0.5);
+        const hit = this.add
+          .rectangle(fx, favY, favCardW, favCardH, 0x000000, 0)
+          .setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', () => this.openFavoriteHeroPicker());
+        container.add([emptyCard, plusTxt, hit]);
+      }
+    }
+
+    // Rarest & Best Collection (Top 4 sorted by rarity desc, then power desc)
+    const rareHeader = this.add
+      .text(GAME_WIDTH / 2 - 372, GAME_HEIGHT / 2 - 22, 'Rarest & Strongest Collection', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0, 0.5);
+    container.add(rareHeader);
+
+    const rankedOwned = this.saveData.heroes
+      .map((owned) => {
+        const def = heroMap.get(owned.heroId);
+        if (!def) return null;
+        return {
+          owned,
+          def,
+          rarityRank: RARITY_ORDER[def.rarity],
+          power: calculateHeroPower(owned, this.gameData),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => {
+        if (b.rarityRank !== a.rarityRank) return b.rarityRank - a.rarityRank;
+        return b.power - a.power;
+      })
+      .slice(0, 4);
+
+    const rareY = GAME_HEIGHT / 2 + 74;
+    rankedOwned.forEach((entry, idx) => {
+      const rx = favStartX + idx * (favCardW + favGap);
+      const rDef = rarityMap.get(entry.def.rarity);
+      const eDef = elementMap.get(entry.def.element);
+      const borderColor = Phaser.Display.Color.HexStringToColor(
+        rDef?.colorHex ?? '#9aa5b1',
+      ).color;
+      const elColor = Phaser.Display.Color.HexStringToColor(
+        eDef?.color ?? '#8899aa',
+      ).color;
+      const isFav = favIds.includes(entry.def.id);
+
+      const card = drawRpgPanel(this, rx, rareY, favCardW, 134, {
+        fill: 0x171d2e,
+        borderColor,
+        borderWidth: 2,
+        radius: 10,
+        corners: true,
+      });
+      const badge = drawRpgPanel(this, rx - 54, rareY - 26, 36, 36, {
+        fill: elColor,
+        shadeColor: 0x000000,
+        borderColor: 0xe2e8f0,
+        borderWidth: 1.5,
+        radius: 8,
+        shadow: false,
+      });
+      const initial = this.add
+        .text(rx - 54, rareY - 26, entry.def.nama.charAt(0).toUpperCase(), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5);
+      const nameTxt = this.add
+        .text(rx - 28, rareY - 36, entry.def.nama, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+        })
+        .setOrigin(0, 0.5);
+      const rarityTxt = this.add
+        .text(rx - 28, rareY - 16, `${(rDef?.nama ?? entry.def.rarity).toUpperCase()} • Lv.${entry.owned.level}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: rDef?.colorHex ?? '#cbd5e1',
+        })
+        .setOrigin(0, 0.5);
+      const pwrTxt = this.add
+        .text(rx, rareY + 12, `Power: ${entry.power.toLocaleString('en-US')}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+        })
+        .setOrigin(0.5);
+
+      container.add([card, badge, initial, nameTxt, rarityTxt, pwrTxt]);
+
+      createRpgButton(
+        this,
+        rx,
+        rareY + 44,
+        148,
+        28,
+        isFav ? '★ Favorited' : '+ Set Favorite',
+        {
+          variant: isFav ? 'gold' : 'neutral',
+          fontSize: '11px',
+          radius: 7,
+          container,
+          onClick: () => this.toggleFavoriteHero(entry.def.id),
+        },
+      );
+    });
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 - 105,
+      GAME_HEIGHT / 2 + 226,
+      190,
+      42,
+      'Choose Favorite',
+      {
+        variant: 'primary',
+        fontSize: '14px',
+        container,
+        onClick: () => this.openFavoriteHeroPicker(),
+      },
+    );
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 + 105,
+      GAME_HEIGHT / 2 + 226,
+      160,
+      42,
+      'Close',
+      {
+        variant: 'neutral',
+        fontSize: '14px',
+        container,
+        onClick: () => {
+          container.destroy();
+          this.modalContainer = undefined;
+          this.scene.restart();
+        },
+      },
+    );
+  }
+
+  private openFavoriteHeroPicker(): void {
+    if (this.modalContainer) {
+      this.modalContainer.destroy();
+    }
+
+    const container = this.add.container(0, 0).setDepth(130);
+    this.modalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.85)
+      .setInteractive();
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 780, 500, {
+      fill: 0x131826,
+      borderColor: 0x38bdf8,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 216, 'Select Favorite Heroes (Max 4)', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '20px',
+        fontStyle: 'bold',
+        color: '#7dd3fc',
+      })
+      .setOrigin(0.5);
+    container.add([backdrop, panel, title]);
+
+    const heroMap = new Map(this.gameData.heroes.heroes.map((h) => [h.id, h]));
+    const rarityMap = new Map(this.gameData.rarity.rarities.map((r) => [r.id, r]));
+    const favIds = this.saveData.favoriteHeroIds ?? [];
+
+    const sortedOwned = this.saveData.heroes
+      .map((owned) => {
+        const def = heroMap.get(owned.heroId);
+        if (!def) return null;
+        return {
+          owned,
+          def,
+          rarityRank: RARITY_ORDER[def.rarity],
+          power: calculateHeroPower(owned, this.gameData),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => {
+        if (b.rarityRank !== a.rarityRank) return b.rarityRank - a.rarityRank;
+        return b.power - a.power;
+      })
+      .slice(0, 12);
+
+    const cols = 4;
+    const cardW = 172;
+    const cardH = 88;
+    const gapX = 14;
+    const gapY = 14;
+    const startX = GAME_WIDTH / 2 - ((cols * cardW + (cols - 1) * gapX) / 2) + cardW / 2;
+    const startY = GAME_HEIGHT / 2 - 124;
+
+    sortedOwned.forEach((entry, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+      const isFav = favIds.includes(entry.def.id);
+      const rDef = rarityMap.get(entry.def.rarity);
+
+      const card = drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: isFav ? 0x262216 : 0x192033,
+        borderColor: isFav ? 0xffd166 : Phaser.Display.Color.HexStringToColor(rDef?.colorHex ?? '#64748b').color,
+        borderWidth: isFav ? 2.5 : 1.5,
+        radius: 10,
+        shadow: false,
+      });
+      const nameTxt = this.add
+        .text(x, y - 16, `${isFav ? '★ ' : ''}${entry.def.nama}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: isFav ? '#ffd166' : '#ffffff',
+        })
+        .setOrigin(0.5);
+      const subTxt = this.add
+        .text(x, y + 8, `${(rDef?.nama ?? entry.def.rarity).toUpperCase()} • Lv.${entry.owned.level}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          color: rDef?.colorHex ?? '#cbd5e1',
+        })
+        .setOrigin(0.5);
+      const hit = this.add
+        .rectangle(x, y, cardW, cardH, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => {
+        const current = this.saveData.favoriteHeroIds ?? [];
+        const exists = current.includes(entry.def.id);
+        if (!exists && current.length >= 4) {
+          this.showToast('Max 4 favorite heroes! Remove one first.');
+          return;
+        }
+        const next = exists
+          ? current.filter((id) => id !== entry.def.id)
+          : [...current, entry.def.id];
+        this.saveData = saveProgress({
+          ...this.saveData,
+          favoriteHeroIds: next,
+        });
+        this.openFavoriteHeroPicker();
+      });
+      container.add([card, nameTxt, subTxt, hit]);
+    });
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 206,
+      180,
+      42,
+      'Back to Profile',
+      {
+        variant: 'gold',
+        fontSize: '14px',
+        container,
+        onClick: () => this.openPlayerProfileModal(),
       },
     );
   }

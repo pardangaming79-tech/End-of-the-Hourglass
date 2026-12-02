@@ -6,9 +6,11 @@ import {
   calculateHeroPower,
   calculateTeamPower,
   getHeroUpgradeCost,
+  getMaxAffordableHeroUpgrade,
   getPlayerLevelUpReward,
   getRequiredExpForLevel,
   upgradeHeroLevel,
+  upgradeHeroMaxLevel,
 } from '../powerCalculator';
 
 const data = loadGameData();
@@ -74,5 +76,24 @@ describe('Power Calculator & Hero Level Upgrade', () => {
     expect(getRequiredExpForLevel(20) - getRequiredExpForLevel(15)).toBeGreaterThan(
       getRequiredExpForLevel(10) - getRequiredExpForLevel(5),
     );
+  });
+
+  it('upgrades hero to max affordable level based on available Gold', () => {
+    const save = createDefaultSave(1700000000000);
+    const heroId = save.heroes[0].heroId;
+    const c1 = getHeroUpgradeCost(1, data).gold;
+    const c2 = getHeroUpgradeCost(2, data).gold;
+    save.currencies.gold = c1 + c2 + 10;
+
+    const plan = getMaxAffordableHeroUpgrade(save, heroId, data);
+    expect(plan.levelsGained).toBe(2);
+    expect(plan.targetLevel).toBe(3);
+    expect(plan.totalGold).toBe(c1 + c2);
+
+    const res = upgradeHeroMaxLevel(save, heroId, data);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.newLevel).toBe(3);
+    expect(res.save.currencies.gold).toBe(10);
   });
 });

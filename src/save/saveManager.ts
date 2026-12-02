@@ -75,6 +75,7 @@ export interface SaveData {
   dailyShop?: DailyShopSave;
   gears?: GearInventorySave[];
   afkChest?: AfkChestSave;
+  favoriteHeroIds?: string[];
   lastOnlineAt: number;
   updatedAt: number;
 }
