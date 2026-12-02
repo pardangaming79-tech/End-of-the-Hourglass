@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { createBottomNavBar } from '../ui/SceneNav';
 import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
-import { heroNavigationState } from '../ui/heroNavigationState';
 import {
   createHeroStageSlot,
   drawElementalCrest,
@@ -10,7 +9,7 @@ import {
   drawStarRow,
   drawStatIcon,
   getElementPalette,
-  getRarityVisual,
+  getRarityStarCount,
   type StatIconKind,
 } from '../ui/heroShowcaseArtwork';
 import {
@@ -104,13 +103,7 @@ export class HeroScene extends Phaser.Scene {
   create(): void {
     this.saveData = loadSave();
     this.gameData = loadGameData();
-
-    if (
-      heroNavigationState.selectedHeroId &&
-      this.saveData.heroes.some((h) => h.heroId === heroNavigationState.selectedHeroId)
-    ) {
-      this.selectedHeroId = heroNavigationState.selectedHeroId;
-    } else if (!this.selectedHeroId && this.saveData.heroes.length > 0) {
+    if (!this.selectedHeroId && this.saveData.heroes.length > 0) {
       this.selectedHeroId = this.saveData.heroes[0].heroId;
     }
 
@@ -120,10 +113,12 @@ export class HeroScene extends Phaser.Scene {
   }
 
   private renderBackdrop(): void {
+    // Deep midnight-navy & slate-blue RPG backdrop
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x090e1a, 0x0b1222, 0x10192e, 0x0b1120, 1);
     bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
+    // Subtle atmospheric horizon / floor vignette
     bg.fillStyle(0x050811, 0.55);
     bg.fillRect(0, 470, GAME_WIDTH, GAME_HEIGHT - 470);
     bg.lineStyle(1, 0x26344d, 0.45);
@@ -137,17 +132,13 @@ export class HeroScene extends Phaser.Scene {
     }
     this.contentContainer = this.add.container(0, 0);
 
-    const owned =
-      this.saveData.heroes.find((h) => h.heroId === this.selectedHeroId) ??
-      this.saveData.heroes[0];
+    const owned = this.saveData.heroes.find((h) => h.heroId === this.selectedHeroId)
+      ?? this.saveData.heroes[0];
     const def = owned
       ? this.gameData.heroes.heroes.find((h) => h.id === owned.heroId)
       : undefined;
     if (owned && !this.selectedHeroId) {
       this.selectedHeroId = owned.heroId;
-    }
-    if (this.selectedHeroId) {
-      heroNavigationState.selectedHeroId = this.selectedHeroId;
     }
 
     this.renderTopBar(this.contentContainer);
@@ -167,115 +158,75 @@ export class HeroScene extends Phaser.Scene {
     barGfx.lineBetween(0, 60, GAME_WIDTH, 60);
     root.add(barGfx);
 
-    // Stylized angled back button (`← Daftar Hero`)
-    this.createAngledBackButton(root, 18, 12, 152, 36, '← Daftar Hero', () => {
-      this.scene.start(SceneKey.HeroList);
+    // Stylized angled back button (`← Lobby`)
+    this.createAngledBackButton(root, 20, 12, 126, 36, '← Lobby', () => {
+      this.scene.start(SceneKey.Lobby);
     });
 
     // Circular Info / Roster toggle button right beside it
-    this.createCircularToggleButton(root, 194, 30, 18, () => {
+    this.createCircularToggleButton(root, 170, 30, 18, () => {
       this.activeRightTab = this.activeRightTab === 'heroes' ? 'formation' : 'heroes';
       this.rebuildUI();
     });
 
+    // Top-right RPG resource pills
     // Pill 1: Gold + `+` button
-    this.drawResourcePill(
-      root,
-      636,
-      30,
-      152,
-      34,
-      0xfbbf24,
-      () => {
-        if (this.textures.exists('gold-icon')) {
-          return this.add.image(576, 30, 'gold-icon').setDisplaySize(22, 22);
-        }
-        const g = this.add.graphics();
-        g.fillStyle(0xffd166, 1);
-        g.fillCircle(576, 30, 9);
-        return g;
-      },
-      this.saveData.currencies.gold.toLocaleString('id-ID'),
-      true,
-      () => {
-        this.scene.start(SceneKey.Shop);
-      },
-    );
+    this.drawResourcePill(root, 636, 30, 152, 34, 0xfbbf24, () => {
+      if (this.textures.exists('gold-icon')) {
+        return this.add.image(576, 30, 'gold-icon').setDisplaySize(22, 22);
+      }
+      const g = this.add.graphics();
+      g.fillStyle(0xffd166, 1);
+      g.fillCircle(576, 30, 9);
+      return g;
+    }, this.saveData.currencies.gold.toLocaleString('id-ID'), true, () => {
+      this.scene.start(SceneKey.Shop);
+    });
 
     // Pill 2: Upgrade Essence / Material (expMaterial)
-    this.drawResourcePill(
-      root,
-      792,
-      30,
-      134,
-      34,
-      0x38bdf8,
-      () => {
-        const g = this.add.graphics();
-        g.fillStyle(0x38bdf8, 1);
-        g.fillPoints(
-          [
-            new Phaser.Geom.Point(741, 20),
-            new Phaser.Geom.Point(749, 30),
-            new Phaser.Geom.Point(741, 40),
-            new Phaser.Geom.Point(733, 30),
-          ],
-          true,
-        );
-        g.lineStyle(1, 0xffffff, 0.7);
-        g.strokePoints(
-          [
-            new Phaser.Geom.Point(741, 20),
-            new Phaser.Geom.Point(749, 30),
-            new Phaser.Geom.Point(741, 40),
-            new Phaser.Geom.Point(733, 30),
-          ],
-          true,
-        );
-        return g;
-      },
-      this.saveData.currencies.expMaterial.toLocaleString('id-ID'),
-      false,
-    );
+    this.drawResourcePill(root, 792, 30, 134, 34, 0x38bdf8, () => {
+      const g = this.add.graphics();
+      g.fillStyle(0x38bdf8, 1);
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(741, 20),
+          new Phaser.Geom.Point(749, 30),
+          new Phaser.Geom.Point(741, 40),
+          new Phaser.Geom.Point(733, 30),
+        ],
+        true,
+      );
+      g.lineStyle(1, 0xffffff, 0.7);
+      g.strokePoints(
+        [
+          new Phaser.Geom.Point(741, 20),
+          new Phaser.Geom.Point(749, 30),
+          new Phaser.Geom.Point(741, 40),
+          new Phaser.Geom.Point(733, 30),
+        ],
+        true,
+      );
+      return g;
+    }, this.saveData.currencies.expMaterial.toLocaleString('id-ID'), false);
 
     // Pill 3: Team Power
     const teamPower = calculateTeamPower(this.saveData, this.gameData);
-    this.drawResourcePill(
-      root,
-      968,
-      30,
-      188,
-      34,
-      0xffd166,
-      () => {
-        const g = this.add.graphics();
-        drawStatIcon(g, 'power', 892, 30, 0xffd166);
-        return g;
-      },
-      `Power ${teamPower.toLocaleString('id-ID')}`,
-      false,
-    );
+    this.drawResourcePill(root, 968, 30, 188, 34, 0xffd166, () => {
+      const g = this.add.graphics();
+      drawStatIcon(g, 'power', 892, 30, 0xffd166);
+      return g;
+    }, `Power ${teamPower.toLocaleString('id-ID')}`, false);
 
     // Pill 4: Player Level & EXP
     const reqExp = getRequiredExpForLevel(this.saveData.playerLevel);
-    this.drawResourcePill(
-      root,
-      1168,
-      30,
-      184,
-      34,
-      0x60a5fa,
-      () => {
-        const g = this.add.graphics();
-        g.fillStyle(0x3b82f6, 1);
-        g.fillCircle(1092, 30, 9);
-        g.lineStyle(1.5, 0x93c5fd, 0.9);
-        g.strokeCircle(1092, 30, 9);
-        return g;
-      },
-      `Lv.${this.saveData.playerLevel} (${this.saveData.playerExp}/${reqExp})`,
-      false,
-    );
+    this.drawResourcePill(root, 1168, 30, 184, 34, 0x60a5fa, () => {
+      const g = this.add.graphics();
+      g.fillStyle(0x3b82f6, 1);
+      g.fillCircle(1092, 30, 9);
+      g.lineStyle(1.5, 0x93c5fd, 0.9);
+      g.strokeCircle(1092, 30, 9);
+      return g;
+    }, `Lv.${this.saveData.playerLevel} (${this.saveData.playerExp}/${reqExp})`, false);
   }
 
   private createAngledBackButton(
@@ -308,7 +259,7 @@ export class HeroScene extends Phaser.Scene {
     const txt = this.add
       .text(left + w / 2, top + h / 2, label, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
+        fontSize: '14px',
         fontStyle: 'bold',
         color: '#f1f5f9',
       })
@@ -386,19 +337,19 @@ export class HeroScene extends Phaser.Scene {
       container: root,
     });
 
-    root.add(createIcon());
+    const icon = createIcon();
+    root.add(icon);
 
     const textOffset = hasPlusButton ? -10 : 12;
-    root.add(
-      this.add
-        .text(cx + textOffset, cy, valueText, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '13px',
-          fontStyle: 'bold',
-          color: '#f8fafc',
-        })
-        .setOrigin(0.5),
-    );
+    const txt = this.add
+      .text(cx + textOffset, cy, valueText, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      })
+      .setOrigin(0.5);
+    root.add(txt);
 
     if (hasPlusButton && onPlusClick) {
       const plusX = cx + w / 2 - 16;
@@ -430,33 +381,32 @@ export class HeroScene extends Phaser.Scene {
     def: HeroDef | undefined,
   ): void {
     if (!owned || !def) {
-      root.add(
-        this.add
-          .text(326, 330, 'Belum ada hero yang dimiliki.', {
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '18px',
-            color: '#94a3b8',
-          })
-          .setOrigin(0.5),
-      );
+      const empty = this.add
+        .text(326, 330, 'Belum ada hero yang dimiliki.', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '18px',
+          color: '#94a3b8',
+        })
+        .setOrigin(0.5);
+      root.add(empty);
       return;
     }
 
-    const pal = getElementPalette(def.element, this.gameData);
-    const rarVis = getRarityVisual(def.rarity, this.gameData);
-    const elementDef = this.gameData.elements.elements.find((e) => e.id === def.element);
+    // Hero stage slot with glowing circular pedestal, particles & artworkUrl fallback
+    createHeroStageSlot(this, root, def, 326, 462);
 
-    // Pedestal uses rarity color for cohesive outer ring accent
-    createHeroStageSlot(this, root, def, 326, 462, this.gameData, rarVis.color);
-
-    // Cycle list follows active grid order/filter when available
-    const cycleList = this.getCycleHeroIds();
-    if (cycleList.length > 1) {
+    // Mid-left («) & Mid-right (») chevron buttons to cycle through unlocked heroes
+    if (this.saveData.heroes.length > 1) {
       this.createChevronButton(root, 36, 320, '«', () => this.cycleHero(-1));
       this.createChevronButton(root, 616, 320, '»', () => this.cycleHero(1));
     }
 
-    // Quick-open Roster / Formasi pill above crest
+    // Bottom-left identity overlay (above bottom nav bar at y: 638)
+    const pal = getElementPalette(def.element);
+    const elementDef = this.gameData.elements.elements.find((e) => e.id === def.element);
+    const rarityDef = this.gameData.rarity.rarities.find((r) => r.id === def.rarity);
+
+    // Quick-open Roster / Formasi pill above the crest
     createRpgButton(this, 102, 500, 148, 28, 'Roster / Formasi', {
       variant: this.activeRightTab === 'formation' ? 'gold' : 'neutral',
       fontSize: '12px',
@@ -472,51 +422,42 @@ export class HeroScene extends Phaser.Scene {
     const badgeGfx = this.add.graphics();
     badgeGfx.fillStyle(0x0c1324, 0.95);
     badgeGfx.fillCircle(58, 566, 28);
-    badgeGfx.lineStyle(2.5, rarVis.color, 0.92);
+    badgeGfx.lineStyle(2.5, pal.glow, 0.9);
     badgeGfx.strokeCircle(58, 566, 28);
-    badgeGfx.lineStyle(1, pal.main, 0.55);
+    badgeGfx.lineStyle(1, pal.main, 0.5);
     badgeGfx.strokeCircle(58, 566, 33);
     drawElementalCrest(badgeGfx, def.element, 58, 566, 15, pal.main);
     root.add(badgeGfx);
 
     // Hero Name
-    root.add(
-      this.add
-        .text(98, 540, def.nama, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '27px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0, 0.5),
-    );
+    const heroNameTxt = this.add
+      .text(98, 540, def.nama, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '27px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0, 0.5);
+    root.add(heroNameTxt);
 
-    // Rarity Stars Row (1..5 lit stars colored by rarity.json)
+    // Rarity Stars Row (1..5)
     const starsGfx = this.add.graphics();
-    drawStarRow(starsGfx, 146, 572, rarVis.stars, 5, 22, 8.5, rarVis.color);
+    const starCount = getRarityStarCount(def.rarity);
+    drawStarRow(starsGfx, 146, 572, starCount, 5, 22);
     root.add(starsGfx);
 
-    // Element · Rarity Label below stars
+    // Element / Rarity Label below stars
     const elLabel = elementDef?.nama ?? def.element;
-    root.add(
-      this.add
-        .text(98, 600, `${elLabel} · ${rarVis.nama}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '13px',
-          fontStyle: 'bold',
-          color: rarVis.colorHex,
-        })
-        .setOrigin(0, 0.5),
-    );
-  }
-
-  private getCycleHeroIds(): string[] {
-    const ownedSet = new Set(this.saveData.heroes.map((h) => h.heroId));
-    const ordered = heroNavigationState.orderedHeroIds.filter((id) => ownedSet.has(id));
-    if (ordered.length > 0 && (!this.selectedHeroId || ordered.includes(this.selectedHeroId))) {
-      return ordered;
-    }
-    return this.saveData.heroes.map((h) => h.heroId);
+    const rarLabel = rarityDef?.nama ?? def.rarity;
+    const subLabel = this.add
+      .text(98, 600, `${elLabel} · ${rarLabel}`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: rarityDef?.colorHex ?? '#cbd5e1',
+      })
+      .setOrigin(0, 0.5);
+    root.add(subLabel);
   }
 
   private createChevronButton(
@@ -556,12 +497,14 @@ export class HeroScene extends Phaser.Scene {
   }
 
   private cycleHero(delta: number): void {
-    const ids = this.getCycleHeroIds();
-    if (ids.length <= 1) return;
-    const idx = Math.max(0, ids.indexOf(this.selectedHeroId ?? ''));
-    const nextIdx = (idx + delta + ids.length) % ids.length;
-    this.selectedHeroId = ids[nextIdx];
-    heroNavigationState.selectedHeroId = this.selectedHeroId;
+    const heroes = this.saveData.heroes;
+    if (heroes.length <= 1) return;
+    const idx = Math.max(
+      0,
+      heroes.findIndex((h) => h.heroId === this.selectedHeroId),
+    );
+    const nextIdx = (idx + delta + heroes.length) % heroes.length;
+    this.selectedHeroId = heroes[nextIdx].heroId;
     this.rebuildUI();
   }
 
@@ -596,15 +539,18 @@ export class HeroScene extends Phaser.Scene {
         br: 0,
       });
 
+      // Tab icon
       const iconGfx = this.add.graphics();
       const icColor = isActive ? 0xffffff : 0x94a3b8;
       if (tab.id === 'heroes') {
+        // Helmet / Hero crest icon
         iconGfx.fillStyle(icColor, 1);
         iconGfx.fillCircle(x, tab.y - 24, 10);
         iconGfx.fillRect(x - 10, tab.y - 24, 20, 10);
         iconGfx.fillStyle(isActive ? 0x1e3a8a : 0x131b2c, 1);
         iconGfx.fillRect(x - 6, tab.y - 22, 12, 3);
       } else {
+        // Squad / Formation grid icon
         iconGfx.fillStyle(icColor, 1);
         iconGfx.fillRoundedRect(x - 10, tab.y - 32, 8, 8, 2);
         iconGfx.fillRoundedRect(x + 2, tab.y - 32, 8, 8, 2);
@@ -643,14 +589,12 @@ export class HeroScene extends Phaser.Scene {
     owned: OwnedHeroSave | undefined,
     def: HeroDef | undefined,
   ): void {
-    const rarVis = def ? getRarityVisual(def.rarity, this.gameData) : null;
-
+    // Main panel frame (x: 656..1214, y: 76..622)
     drawRpgPanel(this, 935, 349, 558, 546, {
       fill: 0x0f1626,
       fillAlpha: 0.93,
       shadeColor: 0x090e19,
-      borderColor: rarVis ? rarVis.color : 0x3b4d6b,
-      borderAlpha: 0.65,
+      borderColor: 0x3b4d6b,
       borderWidth: 1.5,
       radius: 14,
       corners: true,
@@ -662,7 +606,7 @@ export class HeroScene extends Phaser.Scene {
       return;
     }
 
-    if (!owned || !def || !rarVis) {
+    if (!owned || !def) {
       root.add(
         this.add
           .text(935, 349, 'Pilih hero untuk melihat detail.', {
@@ -683,14 +627,14 @@ export class HeroScene extends Phaser.Scene {
     owned: OwnedHeroSave,
     def: HeroDef,
   ): void {
-    const pal = getElementPalette(def.element, this.gameData);
-    const rarVis = getRarityVisual(def.rarity, this.gameData);
+    const pal = getElementPalette(def.element);
     const maxLv = getHeroMaxLevel(def.id, this.gameData);
     const stats = getHeroStatsAtLevel(owned, this.gameData)!;
     const heroPower = calculateHeroPower(owned, this.gameData);
     const cost = getHeroUpgradeCost(owned.level, this.gameData);
     const roleDef = this.gameData.roles.roles.find((r) => r.id === def.role);
     const elementDef = this.gameData.elements.elements.find((e) => e.id === def.element);
+    const rarityDef = this.gameData.rarity.rarities.find((r) => r.id === def.rarity);
 
     // --- Header Row ---
     root.add(
@@ -704,6 +648,7 @@ export class HeroScene extends Phaser.Scene {
         .setOrigin(0, 0.5),
     );
 
+    // Role & Elemen labels below Hero Name
     root.add(
       this.add
         .text(684, 146, 'Role:', {
@@ -743,6 +688,7 @@ export class HeroScene extends Phaser.Scene {
         .setOrigin(0, 0.5),
     );
 
+    // Right side: Stylized `Lv. 5 / 80`
     const maxLvTxt = this.add
       .text(1186, 118, `/ ${maxLv}`, {
         fontFamily: 'system-ui, sans-serif',
@@ -768,11 +714,11 @@ export class HeroScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5);
     const rarRightTxt = this.add
-      .text(1186, 146, `${rarVis.stars}★ ${rarVis.nama}`, {
+      .text(1186, 146, rarityDef?.nama ?? def.rarity, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '13px',
         fontStyle: 'bold',
-        color: rarVis.colorHex,
+        color: rarityDef?.colorHex ?? '#cbd5e1',
       })
       .setOrigin(1, 0.5);
     root.add([maxLvTxt, curLvTxt, lvPrefixTxt, rarRightTxt]);
@@ -782,8 +728,7 @@ export class HeroScene extends Phaser.Scene {
       fill: 0x151f36,
       fillAlpha: 0.95,
       shadeColor: 0x0b1120,
-      borderColor: rarVis.color,
-      borderAlpha: 0.75,
+      borderColor: 0x4b628a,
       borderWidth: 1.5,
       radius: 10,
       shadow: false,
@@ -806,6 +751,7 @@ export class HeroScene extends Phaser.Scene {
         .setOrigin(0, 0.5),
     );
 
+    // Quick Formation status badge on the right edge of Power Bar
     const assignedSlot = this.saveData.formation.find((f) => f.heroId === def.id);
     const slotTag = assignedSlot
       ? assignedSlot.slot < 2
@@ -854,9 +800,9 @@ export class HeroScene extends Phaser.Scene {
       const badge = this.add.graphics();
       badge.fillStyle(0x0a101d, 0.9);
       badge.fillCircle(cx, cy, 40);
-      badge.lineStyle(2, rarVis.color, 0.78);
+      badge.lineStyle(2, st.color, 0.72);
       badge.strokeCircle(cx, cy, 40);
-      badge.lineStyle(1.2, st.color, 0.45);
+      badge.lineStyle(1, 0xffffff, 0.12);
       badge.strokeCircle(cx, cy, 35);
       drawStatIcon(badge, st.kind, cx, cy - 13, st.color);
       root.add(badge);
@@ -907,7 +853,7 @@ export class HeroScene extends Phaser.Scene {
         slotGfx.fillCircle(sx, sy, 31);
         slotGfx.lineStyle(
           hovered ? 2.5 : 2,
-          sk.locked ? 0x475569 : idx === 0 ? rarVis.color : 0x60a5fa,
+          sk.locked ? 0x475569 : idx === 0 ? pal.glow : 0x60a5fa,
           hovered ? 1 : 0.85,
         );
         slotGfx.strokeCircle(sx, sy, 31);
@@ -916,6 +862,7 @@ export class HeroScene extends Phaser.Scene {
       drawSlot(false);
       root.add(slotGfx);
 
+      // Level pill below skill circle
       const lvPill = this.add.graphics();
       lvPill.fillStyle(0x090e1a, 0.95);
       lvPill.fillRoundedRect(sx - 18, sy + 22, 36, 16, 8);
@@ -1128,9 +1075,11 @@ export class HeroScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
   private renderFormationAndRosterView(root: Phaser.GameObjects.Container): void {
     const heroMap = new Map(this.gameData.heroes.heroes.map((h) => [h.id, h]));
+    const rarityMap = new Map(this.gameData.rarity.rarities.map((r) => [r.id, r]));
     const elementMap = new Map(this.gameData.elements.elements.map((e) => [e.id, e]));
     const slotMap = new Map(this.saveData.formation.map((f) => [f.slot, f.heroId]));
 
+    // --- Top half: Formasi Tim (Depan 2 · Belakang 3) ---
     root.add(
       this.add
         .text(678, 102, 'Formasi Tim (Depan 2 · Belakang 3)', {
@@ -1235,11 +1184,13 @@ export class HeroScene extends Phaser.Scene {
       root.add(hit);
     }
 
+    // Divider
     const div = this.add.graphics();
     div.lineStyle(1, 0x334155, 0.75);
     div.lineBetween(676, 276, 1194, 276);
     root.add(div);
 
+    // --- Compact Filter Rows ---
     const makeCompactFilter = <T extends string>(
       y: number,
       label: string,
@@ -1325,6 +1276,7 @@ export class HeroScene extends Phaser.Scene {
       },
     );
 
+    // --- Filtered Hero Roster Grid (3x3 per page) ---
     const inFormationSet = new Set(this.saveData.formation.map((f) => f.heroId));
     const filtered: { owned: OwnedHeroSave; def: HeroDef }[] = [];
     for (const owned of this.saveData.heroes) {
@@ -1371,12 +1323,18 @@ export class HeroScene extends Phaser.Scene {
       const y = startY + row * (cardH + gapY);
 
       const isSelected = def.id === this.selectedHeroId;
-      const rarVis = getRarityVisual(def.rarity, this.gameData);
-      const elPal = getElementPalette(def.element, this.gameData);
+      const rarityDef = rarityMap.get(def.rarity);
+      const elementDef = elementMap.get(def.element);
+      const rarityColor = Phaser.Display.Color.HexStringToColor(
+        rarityDef?.colorHex ?? '#9aa5b1',
+      ).color;
+      const elColor = Phaser.Display.Color.HexStringToColor(
+        elementDef?.color ?? '#8899aa',
+      ).color;
 
       drawRpgPanel(this, x, y, cardW, cardH, {
         fill: isSelected ? 0x22304d : 0x151c2c,
-        borderColor: isSelected ? 0xffd166 : rarVis.color,
+        borderColor: isSelected ? 0xffd166 : rarityColor,
         borderWidth: isSelected ? 2 : 1.2,
         radius: 8,
         shadow: false,
@@ -1384,11 +1342,11 @@ export class HeroScene extends Phaser.Scene {
       });
 
       const crestGfx = this.add.graphics();
-      crestGfx.fillStyle(elPal.main, 0.25);
+      crestGfx.fillStyle(elColor, 0.25);
       crestGfx.fillCircle(x - 58, y, 16);
-      crestGfx.lineStyle(1.5, elPal.main, 0.9);
+      crestGfx.lineStyle(1.5, elColor, 0.9);
       crestGfx.strokeCircle(x - 58, y, 16);
-      drawElementalCrest(crestGfx, def.element, x - 58, y, 9, elPal.main);
+      drawElementalCrest(crestGfx, def.element, x - 58, y, 9, elColor);
       root.add(crestGfx);
 
       root.add(
@@ -1403,10 +1361,10 @@ export class HeroScene extends Phaser.Scene {
       );
       root.add(
         this.add
-          .text(x - 35, y + 1, `Lv.${owned.level} · ${rarVis.nama}`, {
+          .text(x - 35, y + 1, `Lv.${owned.level} · ${def.role}`, {
             fontFamily: 'system-ui, sans-serif',
             fontSize: '10px',
-            color: rarVis.colorHex,
+            color: '#cbd5e1',
           })
           .setOrigin(0, 0.5),
       );
@@ -1483,6 +1441,9 @@ export class HeroScene extends Phaser.Scene {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // EXISTING FORMATION & TOAST LOGIC
+  // ---------------------------------------------------------------------------
   private assignHeroToSelectedSlot(heroId: string): void {
     const existingForHero = this.saveData.formation.find((f) => f.heroId === heroId);
     const existingAtTarget = this.saveData.formation.find(
@@ -1495,6 +1456,7 @@ export class HeroScene extends Phaser.Scene {
 
     nextFormation.push({ heroId, slot: this.selectedSlot });
 
+    // Swap if hero was in another slot and target slot had a hero
     if (existingForHero && existingAtTarget && existingForHero.slot !== this.selectedSlot) {
       nextFormation.push({
         heroId: existingAtTarget.heroId,
