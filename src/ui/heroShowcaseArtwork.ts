@@ -1,0 +1,444 @@
+import Phaser from 'phaser';
+import type { ElementId, HeroDef, RarityId, RoleId } from '../data/types';
+
+export interface ElementPalette {
+  main: number;
+  glow: number;
+  dark: number;
+  hex: string;
+}
+
+const ELEMENT_PALETTES: Record<ElementId, ElementPalette> = {
+  api: { main: 0xef476f, glow: 0xff758f, dark: 0x5c1125, hex: '#ef476f' },
+  daun: { main: 0x06d6a0, glow: 0x48f5c4, dark: 0x074d3a, hex: '#06d6a0' },
+  tanah: { main: 0xb08968, glow: 0xddb892, dark: 0x473323, hex: '#b08968' },
+  listrik: { main: 0xffd166, glow: 0xffe699, dark: 0x5e4914, hex: '#ffd166' },
+  air: { main: 0x118ab2, glow: 0x48bfe3, dark: 0x093a4d, hex: '#118ab2' },
+  cahaya: { main: 0xfff3b0, glow: 0xffffff, dark: 0x6b5f2a, hex: '#fff3b0' },
+  dark: { main: 0x7b2cbf, glow: 0xb76ef0, dark: 0x311052, hex: '#7b2cbf' },
+};
+
+export function getElementPalette(elementId: ElementId): ElementPalette {
+  return ELEMENT_PALETTES[elementId] ?? ELEMENT_PALETTES.api;
+}
+
+const RARITY_STARS: Record<RarityId, number> = {
+  common: 1,
+  uncommon: 2,
+  rare: 3,
+  epic: 4,
+  legend: 5,
+};
+
+export function getRarityStarCount(rarityId: RarityId): number {
+  return RARITY_STARS[rarityId] ?? 1;
+}
+
+/**
+ * Draws a crisp vector elemental crest centered at (cx, cy).
+ */
+export function drawElementalCrest(
+  gfx: Phaser.GameObjects.Graphics,
+  elementId: ElementId,
+  cx: number,
+  cy: number,
+  size: number,
+  color: number,
+): void {
+  const s = size;
+  gfx.fillStyle(color, 1);
+  gfx.lineStyle(Math.max(1.5, s * 0.1), 0xffffff, 0.75);
+
+  if (elementId === 'api') {
+    // Flame
+    gfx.fillTriangle(cx, cy - s, cx - s * 0.65, cy + s * 0.3, cx + s * 0.65, cy + s * 0.3);
+    gfx.fillCircle(cx, cy + s * 0.35, s * 0.62);
+    gfx.fillStyle(0xffffff, 0.45);
+    gfx.fillTriangle(cx, cy - s * 0.45, cx - s * 0.3, cy + s * 0.4, cx + s * 0.3, cy + s * 0.4);
+  } else if (elementId === 'daun') {
+    // Leaf
+    gfx.fillEllipse(cx, cy, s * 1.1, s * 1.7);
+    gfx.fillTriangle(cx, cy - s * 1.05, cx - s * 0.45, cy - s * 0.35, cx + s * 0.45, cy - s * 0.35);
+    gfx.lineStyle(Math.max(1.5, s * 0.12), 0x0b2920, 0.85);
+    gfx.lineBetween(cx, cy - s * 0.75, cx, cy + s * 0.85);
+    gfx.lineBetween(cx, cy - s * 0.1, cx - s * 0.35, cy - s * 0.35);
+    gfx.lineBetween(cx, cy + s * 0.25, cx + s * 0.35, cy);
+  } else if (elementId === 'tanah') {
+    // Crystal / Mountain hex
+    gfx.fillPoints(
+      [
+        new Phaser.Geom.Point(cx, cy - s),
+        new Phaser.Geom.Point(cx + s * 0.78, cy - s * 0.25),
+        new Phaser.Geom.Point(cx + s * 0.52, cy + s * 0.85),
+        new Phaser.Geom.Point(cx - s * 0.52, cy + s * 0.85),
+        new Phaser.Geom.Point(cx - s * 0.78, cy - s * 0.25),
+      ],
+      true,
+    );
+    gfx.lineStyle(1.5, 0xfff8eb, 0.5);
+    gfx.lineBetween(cx, cy - s, cx, cy + s * 0.85);
+  } else if (elementId === 'listrik') {
+    // Lightning bolt
+    gfx.fillPoints(
+      [
+        new Phaser.Geom.Point(cx + s * 0.2, cy - s),
+        new Phaser.Geom.Point(cx - s * 0.55, cy + s * 0.08),
+        new Phaser.Geom.Point(cx - s * 0.05, cy + s * 0.08),
+        new Phaser.Geom.Point(cx - s * 0.25, cy + s),
+        new Phaser.Geom.Point(cx + s * 0.58, cy - s * 0.12),
+        new Phaser.Geom.Point(cx + s * 0.08, cy - s * 0.12),
+      ],
+      true,
+    );
+  } else if (elementId === 'air') {
+    // Water droplet
+    gfx.fillCircle(cx, cy + s * 0.28, s * 0.66);
+    gfx.fillTriangle(cx, cy - s, cx - s * 0.62, cy + s * 0.16, cx + s * 0.62, cy + s * 0.16);
+    gfx.fillStyle(0xffffff, 0.38);
+    gfx.fillCircle(cx - s * 0.2, cy + s * 0.25, s * 0.18);
+  } else if (elementId === 'cahaya') {
+    // 4-point radiant star
+    gfx.fillPoints(
+      [
+        new Phaser.Geom.Point(cx, cy - s),
+        new Phaser.Geom.Point(cx + s * 0.28, cy - s * 0.28),
+        new Phaser.Geom.Point(cx + s, cy),
+        new Phaser.Geom.Point(cx + s * 0.28, cy + s * 0.28),
+        new Phaser.Geom.Point(cx, cy + s),
+        new Phaser.Geom.Point(cx - s * 0.28, cy + s * 0.28),
+        new Phaser.Geom.Point(cx - s, cy),
+        new Phaser.Geom.Point(cx - s * 0.28, cy - s * 0.28),
+      ],
+      true,
+    );
+    gfx.fillStyle(0xffffff, 0.7);
+    gfx.fillCircle(cx, cy, s * 0.24);
+  } else {
+    // Dark crescent + inner core
+    gfx.fillCircle(cx, cy, s * 0.85);
+    gfx.fillStyle(0x0b101d, 1);
+    gfx.fillCircle(cx + s * 0.36, cy - s * 0.18, s * 0.65);
+    gfx.fillStyle(color, 0.9);
+    gfx.fillCircle(cx + s * 0.42, cy - s * 0.18, s * 0.2);
+  }
+}
+
+export type StatIconKind = 'hp' | 'atk' | 'def' | 'spd' | 'power';
+
+/**
+ * Draws crisp vector RPG icons for HP, ATK, DEF, SPD, and Power.
+ */
+export function drawStatIcon(
+  gfx: Phaser.GameObjects.Graphics,
+  kind: StatIconKind,
+  cx: number,
+  cy: number,
+  color: number,
+): void {
+  if (kind === 'hp') {
+    gfx.fillStyle(color, 1);
+    gfx.fillCircle(cx - 5, cy - 3, 5.5);
+    gfx.fillCircle(cx + 5, cy - 3, 5.5);
+    gfx.fillTriangle(cx - 10.5, cy - 1, cx + 10.5, cy - 1, cx, cy + 10);
+  } else if (kind === 'atk') {
+    // Sword / blade
+    gfx.lineStyle(2.5, color, 1);
+    gfx.lineBetween(cx - 8, cy + 8, cx + 8, cy - 8);
+    gfx.fillStyle(color, 1);
+    gfx.fillTriangle(cx + 10, cy - 10, cx + 3, cy - 8, cx + 8, cy - 3);
+    gfx.lineStyle(2.5, 0xf8fafc, 0.9);
+    gfx.lineBetween(cx - 8, cy + 2, cx - 2, cy + 8);
+  } else if (kind === 'def') {
+    // Kite shield
+    gfx.fillStyle(color, 0.92);
+    gfx.fillPoints(
+      [
+        new Phaser.Geom.Point(cx, cy - 10),
+        new Phaser.Geom.Point(cx + 9, cy - 6),
+        new Phaser.Geom.Point(cx + 7, cy + 4),
+        new Phaser.Geom.Point(cx, cy + 11),
+        new Phaser.Geom.Point(cx - 7, cy + 4),
+        new Phaser.Geom.Point(cx - 9, cy - 6),
+      ],
+      true,
+    );
+    gfx.lineStyle(1.5, 0xffffff, 0.65);
+    gfx.strokePoints(
+      [
+        new Phaser.Geom.Point(cx, cy - 10),
+        new Phaser.Geom.Point(cx + 9, cy - 6),
+        new Phaser.Geom.Point(cx + 7, cy + 4),
+        new Phaser.Geom.Point(cx, cy + 11),
+        new Phaser.Geom.Point(cx - 7, cy + 4),
+        new Phaser.Geom.Point(cx - 9, cy - 6),
+      ],
+      true,
+    );
+  } else if (kind === 'spd') {
+    // Winged speed emblem
+    gfx.fillStyle(color, 1);
+    gfx.fillTriangle(cx - 10, cy + 2, cx + 10, cy - 8, cx + 2, cy + 2);
+    gfx.fillTriangle(cx - 8, cy + 7, cx + 8, cy - 1, cx + 1, cy + 7);
+    gfx.lineStyle(2, 0xffffff, 0.7);
+    gfx.lineBetween(cx - 10, cy - 4, cx - 2, cy - 4);
+  } else {
+    // Golden Power emblem (crossed sword + star)
+    gfx.fillStyle(color, 1);
+    gfx.fillPoints(
+      [
+        new Phaser.Geom.Point(cx, cy - 11),
+        new Phaser.Geom.Point(cx + 3.5, cy - 3.5),
+        new Phaser.Geom.Point(cx + 11, cy),
+        new Phaser.Geom.Point(cx + 3.5, cy + 3.5),
+        new Phaser.Geom.Point(cx, cy + 11),
+        new Phaser.Geom.Point(cx - 3.5, cy + 3.5),
+        new Phaser.Geom.Point(cx - 11, cy),
+        new Phaser.Geom.Point(cx - 3.5, cy - 3.5),
+      ],
+      true,
+    );
+  }
+}
+
+/**
+ * Draws a row of 1-5 glowing rarity stars centered at (cx, cy).
+ */
+export function drawStarRow(
+  gfx: Phaser.GameObjects.Graphics,
+  cx: number,
+  cy: number,
+  filledStars: number,
+  maxStars = 5,
+  spacing = 22,
+): void {
+  const startX = cx - ((maxStars - 1) * spacing) / 2;
+  for (let i = 0; i < maxStars; i++) {
+    const sx = startX + i * spacing;
+    const isLit = i < filledStars;
+    const rOuter = 8.5;
+    const rInner = 3.8;
+    const pts: Phaser.Geom.Point[] = [];
+    for (let p = 0; p < 10; p++) {
+      const angle = -Math.PI / 2 + (p * Math.PI) / 5;
+      const r = p % 2 === 0 ? rOuter : rInner;
+      pts.push(new Phaser.Geom.Point(sx + Math.cos(angle) * r, cy + Math.sin(angle) * r));
+    }
+    if (isLit) {
+      gfx.fillStyle(0xffd166, 1);
+      gfx.fillPoints(pts, true);
+      gfx.lineStyle(1, 0xfff3b0, 0.9);
+      gfx.strokePoints(pts, true);
+    } else {
+      gfx.fillStyle(0x1e293b, 0.75);
+      gfx.fillPoints(pts, true);
+      gfx.lineStyle(1, 0x475569, 0.7);
+      gfx.strokePoints(pts, true);
+    }
+  }
+}
+
+/**
+ * Draws custom RPG skill icons inside the 4 circular skill dock slots.
+ */
+export function drawSkillIcon(
+  gfx: Phaser.GameObjects.Graphics,
+  slotIndex: number,
+  elementId: ElementId,
+  roleId: RoleId,
+  cx: number,
+  cy: number,
+  color: number,
+  locked: boolean,
+): void {
+  if (locked) {
+    gfx.lineStyle(2.5, 0x94a3b8, 0.9);
+    gfx.strokeRoundedRect(cx - 8, cy - 2, 16, 12, 3);
+    gfx.strokeCircle(cx, cy - 5, 5);
+    gfx.fillStyle(0x94a3b8, 0.9);
+    gfx.fillCircle(cx, cy + 4, 2);
+    return;
+  }
+
+  if (slotIndex === 0) {
+    // Ultimate: Elemental crest burst
+    drawElementalCrest(gfx, elementId, cx, cy, 13, color);
+  } else if (slotIndex === 1) {
+    // Role combat skill
+    if (roleId === 'warden') {
+      drawStatIcon(gfx, 'def', cx, cy, 0x38bdf8);
+    } else if (roleId === 'support') {
+      drawStatIcon(gfx, 'hp', cx, cy, 0x34d399);
+    } else if (roleId === 'reaper' || roleId === 'deadeye') {
+      drawStatIcon(gfx, 'atk', cx, cy, 0xf97316);
+    } else {
+      drawStatIcon(gfx, 'power', cx, cy, 0xfbbf24);
+    }
+  } else if (slotIndex === 2) {
+    // Elemental Resonance passive: twin rings + core
+    gfx.lineStyle(2.2, color, 0.95);
+    gfx.strokeCircle(cx, cy, 12);
+    gfx.lineStyle(1.5, 0xffffff, 0.65);
+    gfx.strokeCircle(cx, cy, 7);
+    gfx.fillStyle(color, 1);
+    gfx.fillCircle(cx, cy, 3.5);
+  } else {
+    // Mastery Awakening passive
+    gfx.fillStyle(0xfbbf24, 0.95);
+    gfx.fillTriangle(cx, cy - 13, cx - 9, cy + 5, cx + 9, cy + 5);
+    gfx.fillStyle(0xffffff, 0.85);
+    gfx.fillCircle(cx, cy + 1, 3.5);
+  }
+}
+
+/**
+ * Builds the Hero Stage Slot on the left side:
+ * - Layered glowing circular elemental pedestal
+ * - Subtle ambient light rays and rising particles
+ * - Drop-in hero.artworkUrl container with stylized silhouette + elemental crest fallback
+ */
+export function createHeroStageSlot(
+  scene: Phaser.Scene,
+  root: Phaser.GameObjects.Container,
+  def: HeroDef,
+  centerX: number,
+  floorY: number,
+): void {
+  const pal = getElementPalette(def.element);
+
+  // 1. Ambient radial backdrop glow behind hero
+  const bgGlow = scene.add.graphics();
+  bgGlow.fillStyle(pal.main, 0.08);
+  bgGlow.fillCircle(centerX, floorY - 140, 210);
+  bgGlow.fillStyle(pal.glow, 0.06);
+  bgGlow.fillCircle(centerX, floorY - 125, 135);
+  root.add(bgGlow);
+
+  // 2. Subtle vertical light rays from pedestal
+  const raysGfx = scene.add.graphics();
+  raysGfx.fillStyle(pal.glow, 0.055);
+  raysGfx.fillTriangle(centerX - 105, floorY, centerX + 105, floorY, centerX + 55, floorY - 310);
+  raysGfx.fillTriangle(centerX - 105, floorY, centerX + 105, floorY, centerX - 55, floorY - 310);
+  raysGfx.fillStyle(pal.main, 0.07);
+  raysGfx.fillRect(centerX - 46, floorY - 290, 92, 290);
+  root.add(raysGfx);
+
+  // 3. Layered glowing circular elemental pedestal on the floor
+  const pedGfx = scene.add.graphics();
+  // Ground shadow
+  pedGfx.fillStyle(0x04070f, 0.65);
+  pedGfx.fillEllipse(centerX, floorY + 18, 320, 74);
+  // Outer elemental aura ring
+  pedGfx.lineStyle(2, pal.main, 0.55);
+  pedGfx.strokeEllipse(centerX, floorY + 6, 300, 66);
+  // Stone/metallic pedestal base
+  pedGfx.fillStyle(0x131b2e, 0.95);
+  pedGfx.fillEllipse(centerX, floorY + 6, 266, 56);
+  pedGfx.lineStyle(2.5, 0x475569, 0.85);
+  pedGfx.strokeEllipse(centerX, floorY + 6, 266, 56);
+  // Inner glowing elemental ring
+  pedGfx.fillStyle(pal.dark, 0.88);
+  pedGfx.fillEllipse(centerX, floorY, 224, 44);
+  pedGfx.lineStyle(2.5, pal.glow, 0.9);
+  pedGfx.strokeEllipse(centerX, floorY, 224, 44);
+  // Core magic circle
+  pedGfx.fillStyle(pal.main, 0.22);
+  pedGfx.fillEllipse(centerX, floorY - 2, 152, 28);
+  pedGfx.lineStyle(1.5, 0xffffff, 0.45);
+  pedGfx.strokeEllipse(centerX, floorY - 2, 152, 28);
+  root.add(pedGfx);
+
+  // 4. Drop-in Hero Artwork Container (`hero.artworkUrl` fallback)
+  const artworkContainer = scene.add.container(centerX, floorY - 148);
+  root.add(artworkContainer);
+
+  const artKey = def.artworkUrl ? `hero-art-${def.id}` : null;
+  if (artKey && scene.textures.exists(artKey)) {
+    const img = scene.add.image(0, 0, artKey).setOrigin(0.5);
+    const maxH = 290;
+    if (img.height > maxH) {
+      const scale = maxH / img.height;
+      img.setScale(scale);
+    }
+    artworkContainer.add(img);
+  } else {
+    // Stylized Dark-Fantasy Hero Silhouette + Elemental Crest Emblem
+    const sil = scene.add.graphics();
+
+    // Subtle ground contact glow
+    sil.fillStyle(pal.main, 0.2);
+    sil.fillEllipse(0, 134, 90, 20);
+
+    // Flowing cloak / aura silhouette behind torso
+    sil.fillStyle(0x0b1222, 0.92);
+    sil.fillTriangle(0, -68, -76, 118, 76, 118);
+    sil.lineStyle(2, pal.main, 0.55);
+    sil.strokeTriangle(0, -68, -76, 118, 76, 118);
+
+    // Armored torso & pauldrons
+    sil.fillStyle(0x162038, 0.98);
+    sil.fillRoundedRect(-32, -52, 64, 92, 14);
+    sil.fillEllipse(-42, -38, 34, 24);
+    sil.fillEllipse(42, -38, 34, 24);
+    sil.lineStyle(1.8, pal.glow, 0.65);
+    sil.strokeRoundedRect(-32, -52, 64, 92, 14);
+    sil.strokeEllipse(-42, -38, 34, 24);
+    sil.strokeEllipse(42, -38, 34, 24);
+
+    // Greaves / stance legs
+    sil.fillStyle(0x11192c, 0.98);
+    sil.fillRoundedRect(-26, 38, 20, 82, 8);
+    sil.fillRoundedRect(6, 38, 20, 82, 8);
+
+    // Helm / Head silhouette
+    sil.fillStyle(0x18233d, 0.98);
+    sil.fillCircle(0, -82, 26);
+    sil.lineStyle(2, pal.glow, 0.75);
+    sil.strokeCircle(0, -82, 26);
+    // Glowing visor slit
+    sil.fillStyle(pal.glow, 0.95);
+    sil.fillRoundedRect(-13, -85, 26, 5, 2);
+
+    // Central glowing Elemental Crest Emblem on chest
+    sil.fillStyle(0x090e1a, 0.92);
+    sil.fillCircle(0, -6, 26);
+    sil.lineStyle(2, pal.glow, 0.9);
+    sil.strokeCircle(0, -6, 26);
+    drawElementalCrest(sil, def.element, 0, -6, 14, pal.main);
+
+    artworkContainer.add(sil);
+  }
+
+  // Subtle floating animation on the hero stage container
+  scene.tweens.add({
+    targets: artworkContainer,
+    y: artworkContainer.y - 8,
+    duration: 2100,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // 5. Ambient rising elemental particles
+  for (let i = 0; i < 10; i++) {
+    const px = centerX + Phaser.Math.Between(-95, 95);
+    const py = floorY - Phaser.Math.Between(10, 75);
+    const r = Phaser.Math.FloatBetween(1.8, 3.6);
+    const spark = scene.add.circle(px, py, r, i % 2 === 0 ? pal.glow : pal.main, 0.65);
+    root.add(spark);
+
+    scene.tweens.add({
+      targets: spark,
+      y: py - Phaser.Math.Between(90, 175),
+      alpha: 0,
+      duration: Phaser.Math.Between(1800, 3200),
+      delay: i * 190,
+      repeat: -1,
+      ease: 'Sine.easeOut',
+      onRepeat: () => {
+        spark.y = floorY - Phaser.Math.Between(5, 35);
+        spark.x = centerX + Phaser.Math.Between(-95, 95);
+        spark.alpha = 0.65;
+      },
+    });
+  }
+}
