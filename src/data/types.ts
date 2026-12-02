@@ -115,6 +115,7 @@ export interface HeroDef {
   baseStats: HeroBaseStats;
   ultimateName: string;
   ultimateDescription: string;
+  artworkUrl?: string;
 }
 
 export interface HeroesData {
