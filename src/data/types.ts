@@ -88,6 +88,10 @@ export interface RarityDef {
   nama: string;
   warna: string;
   colorHex: string;
+  glowHex?: string;
+  bgTopHex?: string;
+  bgBottomHex?: string;
+  stars?: number;
   gachaRate: number;
   maxLevel: number;
   gearSlots: number;

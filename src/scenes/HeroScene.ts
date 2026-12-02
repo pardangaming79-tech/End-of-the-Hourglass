@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { createBottomNavBar } from '../ui/SceneNav';
 import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
+import { heroNavigationState } from '../ui/heroNavigationState';
 import {
   createHeroStageSlot,
   drawElementalCrest,
@@ -9,7 +10,7 @@ import {
   drawStarRow,
   drawStatIcon,
   getElementPalette,
-  getRarityStarCount,
+  getRarityVisual,
   type StatIconKind,
 } from '../ui/heroShowcaseArtwork';
 import {
@@ -103,7 +104,12 @@ export class HeroScene extends Phaser.Scene {
   create(): void {
     this.saveData = loadSave();
     this.gameData = loadGameData();
-    if (!this.selectedHeroId && this.saveData.heroes.length > 0) {
+    if (
+      heroNavigationState.selectedHeroId &&
+      this.saveData.heroes.some((h) => h.heroId === heroNavigationState.selectedHeroId)
+    ) {
+      this.selectedHeroId = heroNavigationState.selectedHeroId;
+    } else if (!this.selectedHeroId && this.saveData.heroes.length > 0) {
       this.selectedHeroId = this.saveData.heroes[0].heroId;
     }
 
@@ -140,6 +146,9 @@ export class HeroScene extends Phaser.Scene {
     if (owned && !this.selectedHeroId) {
       this.selectedHeroId = owned.heroId;
     }
+    if (this.selectedHeroId) {
+      heroNavigationState.selectedHeroId = this.selectedHeroId;
+    }
 
     this.renderTopBar(this.contentContainer);
     this.renderLeftStage(this.contentContainer, owned, def);
@@ -158,13 +167,13 @@ export class HeroScene extends Phaser.Scene {
     barGfx.lineBetween(0, 60, GAME_WIDTH, 60);
     root.add(barGfx);
 
-    // Stylized angled back button (`← Lobby`)
-    this.createAngledBackButton(root, 20, 12, 126, 36, '← Lobby', () => {
-      this.scene.start(SceneKey.Lobby);
+    // Stylized angled back button (`← Daftar Hero`)
+    this.createAngledBackButton(root, 18, 12, 148, 36, '← Daftar Hero', () => {
+      this.scene.start(SceneKey.HeroList);
     });
 
     // Circular Info / Roster toggle button right beside it
-    this.createCircularToggleButton(root, 170, 30, 18, () => {
+    this.createCircularToggleButton(root, 190, 30, 18, () => {
       this.activeRightTab = this.activeRightTab === 'heroes' ? 'formation' : 'heroes';
       this.rebuildUI();
     });
@@ -392,19 +401,19 @@ export class HeroScene extends Phaser.Scene {
       return;
     }
 
-    // Hero stage slot with glowing circular pedestal, particles & artworkUrl fallback
-    createHeroStageSlot(this, root, def, 326, 462);
+    const pal = getElementPalette(def.element, this.gameData);
+    const rarVis = getRarityVisual(def.rarity, this.gameData);
+    const elementDef = this.gameData.elements.elements.find((e) => e.id === def.element);
 
-    // Mid-left («) & Mid-right (») chevron buttons to cycle through unlocked heroes
-    if (this.saveData.heroes.length > 1) {
+    // Hero stage slot with glowing circular pedestal, particles & artworkUrl fallback
+    createHeroStageSlot(this, root, def, 326, 462, this.gameData, rarVis.color);
+
+    // Mid-left («) & Mid-right (») chevron buttons to cycle through active grid order
+    const cycleList = this.getCycleHeroIds();
+    if (cycleList.length > 1) {
       this.createChevronButton(root, 36, 320, '«', () => this.cycleHero(-1));
       this.createChevronButton(root, 616, 320, '»', () => this.cycleHero(1));
     }
-
-    // Bottom-left identity overlay (above bottom nav bar at y: 638)
-    const pal = getElementPalette(def.element);
-    const elementDef = this.gameData.elements.elements.find((e) => e.id === def.element);
-    const rarityDef = this.gameData.rarity.rarities.find((r) => r.id === def.rarity);
 
     // Quick-open Roster / Formasi pill above the crest
     createRpgButton(this, 102, 500, 148, 28, 'Roster / Formasi', {
@@ -422,9 +431,9 @@ export class HeroScene extends Phaser.Scene {
     const badgeGfx = this.add.graphics();
     badgeGfx.fillStyle(0x0c1324, 0.95);
     badgeGfx.fillCircle(58, 566, 28);
-    badgeGfx.lineStyle(2.5, pal.glow, 0.9);
+    badgeGfx.lineStyle(2.5, rarVis.color, 0.92);
     badgeGfx.strokeCircle(58, 566, 28);
-    badgeGfx.lineStyle(1, pal.main, 0.5);
+    badgeGfx.lineStyle(1, pal.main, 0.55);
     badgeGfx.strokeCircle(58, 566, 33);
     drawElementalCrest(badgeGfx, def.element, 58, 566, 15, pal.main);
     root.add(badgeGfx);
@@ -440,24 +449,31 @@ export class HeroScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
     root.add(heroNameTxt);
 
-    // Rarity Stars Row (1..5)
+    // Rarity Stars Row (1..5 lit stars colored by rarity.json)
     const starsGfx = this.add.graphics();
-    const starCount = getRarityStarCount(def.rarity);
-    drawStarRow(starsGfx, 146, 572, starCount, 5, 22);
+    drawStarRow(starsGfx, 146, 572, rarVis.stars, 5, 22, 8.5, rarVis.color);
     root.add(starsGfx);
 
     // Element / Rarity Label below stars
     const elLabel = elementDef?.nama ?? def.element;
-    const rarLabel = rarityDef?.nama ?? def.rarity;
     const subLabel = this.add
-      .text(98, 600, `${elLabel} · ${rarLabel}`, {
+      .text(98, 600, `${elLabel} · ${rarVis.nama}`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '13px',
         fontStyle: 'bold',
-        color: rarityDef?.colorHex ?? '#cbd5e1',
+        color: rarVis.colorHex,
       })
       .setOrigin(0, 0.5);
     root.add(subLabel);
+  }
+
+  private getCycleHeroIds(): string[] {
+    const ownedSet = new Set(this.saveData.heroes.map((h) => h.heroId));
+    const ordered = heroNavigationState.orderedHeroIds.filter((id) => ownedSet.has(id));
+    if (ordered.length > 0 && (!this.selectedHeroId || ordered.includes(this.selectedHeroId))) {
+      return ordered;
+    }
+    return this.saveData.heroes.map((h) => h.heroId);
   }
 
   private createChevronButton(
@@ -497,14 +513,12 @@ export class HeroScene extends Phaser.Scene {
   }
 
   private cycleHero(delta: number): void {
-    const heroes = this.saveData.heroes;
-    if (heroes.length <= 1) return;
-    const idx = Math.max(
-      0,
-      heroes.findIndex((h) => h.heroId === this.selectedHeroId),
-    );
-    const nextIdx = (idx + delta + heroes.length) % heroes.length;
-    this.selectedHeroId = heroes[nextIdx].heroId;
+    const ids = this.getCycleHeroIds();
+    if (ids.length <= 1) return;
+    const idx = Math.max(0, ids.indexOf(this.selectedHeroId ?? ''));
+    const nextIdx = (idx + delta + ids.length) % ids.length;
+    this.selectedHeroId = ids[nextIdx];
+    heroNavigationState.selectedHeroId = this.selectedHeroId;
     this.rebuildUI();
   }
 

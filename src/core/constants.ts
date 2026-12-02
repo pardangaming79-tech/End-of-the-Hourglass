@@ -6,6 +6,7 @@ export const SceneKey = {
   Lobby: 'Lobby',
   Battle: 'Battle',
   Campaign: 'Campaign',
+  HeroList: 'HeroList',
   Hero: 'Hero',
   City: 'City',
   Gacha: 'Gacha',

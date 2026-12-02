@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { ElementId, HeroDef, RarityId, RoleId } from '../data/types';
+import type { ElementId, GameDataBundle, HeroDef, RarityId, RoleId } from '../data/types';
 
 export interface ElementPalette {
   main: number;
@@ -18,8 +18,13 @@ const ELEMENT_PALETTES: Record<ElementId, ElementPalette> = {
   dark: { main: 0x7b2cbf, glow: 0xb76ef0, dark: 0x311052, hex: '#7b2cbf' },
 };
 
-export function getElementPalette(elementId: ElementId): ElementPalette {
-  return ELEMENT_PALETTES[elementId] ?? ELEMENT_PALETTES.api;
+export function getElementPalette(elementId: ElementId, data?: GameDataBundle): ElementPalette {
+  const base = ELEMENT_PALETTES[elementId] ?? ELEMENT_PALETTES.api;
+  if (!data) return base;
+  const elDef = data.elements.elements.find((e) => e.id === elementId);
+  if (!elDef) return base;
+  const main = Phaser.Display.Color.HexStringToColor(elDef.color).color;
+  return { ...base, main, hex: elDef.color };
 }
 
 const RARITY_STARS: Record<RarityId, number> = {
@@ -32,6 +37,41 @@ const RARITY_STARS: Record<RarityId, number> = {
 
 export function getRarityStarCount(rarityId: RarityId): number {
   return RARITY_STARS[rarityId] ?? 1;
+}
+
+export interface RarityVisual {
+  id: RarityId;
+  nama: string;
+  stars: number;
+  colorHex: string;
+  color: number;
+  glowHex: string;
+  glow: number;
+  bgTop: number;
+  bgBottom: number;
+}
+
+/**
+ * Reads rarity colors, glow, gradient tints, and star count from rarity.json.
+ */
+export function getRarityVisual(rarityId: RarityId, data: GameDataBundle): RarityVisual {
+  const def = data.rarity.rarities.find((r) => r.id === rarityId);
+  const colorHex = def?.colorHex ?? '#9aa5b1';
+  const glowHex = def?.glowHex ?? colorHex;
+  const bgTopHex = def?.bgTopHex ?? '#1a2232';
+  const bgBottomHex = def?.bgBottomHex ?? '#0f1522';
+
+  return {
+    id: rarityId,
+    nama: def?.nama ?? rarityId,
+    stars: def?.stars ?? getRarityStarCount(rarityId),
+    colorHex,
+    color: Phaser.Display.Color.HexStringToColor(colorHex).color,
+    glowHex,
+    glow: Phaser.Display.Color.HexStringToColor(glowHex).color,
+    bgTop: Phaser.Display.Color.HexStringToColor(bgTopHex).color,
+    bgBottom: Phaser.Display.Color.HexStringToColor(bgBottomHex).color,
+  };
 }
 
 /**
@@ -201,6 +241,51 @@ export function drawStatIcon(
 }
 
 /**
+ * Draws a compact vector Role icon centered at (cx, cy).
+ */
+export function drawRoleIcon(
+  gfx: Phaser.GameObjects.Graphics,
+  roleId: RoleId,
+  cx: number,
+  cy: number,
+  size: number,
+  color: number,
+): void {
+  const s = size;
+  gfx.fillStyle(color, 1);
+  gfx.lineStyle(1.4, color, 1);
+
+  if (roleId === 'warden') {
+    gfx.fillPoints(
+      [
+        new Phaser.Geom.Point(cx, cy - s),
+        new Phaser.Geom.Point(cx + s * 0.8, cy - s * 0.55),
+        new Phaser.Geom.Point(cx + s * 0.65, cy + s * 0.35),
+        new Phaser.Geom.Point(cx, cy + s),
+        new Phaser.Geom.Point(cx - s * 0.65, cy + s * 0.35),
+        new Phaser.Geom.Point(cx - s * 0.8, cy - s * 0.55),
+      ],
+      true,
+    );
+  } else if (roleId === 'vanguard') {
+    gfx.lineStyle(2.2, color, 1);
+    gfx.lineBetween(cx - s * 0.75, cy + s * 0.75, cx + s * 0.75, cy - s * 0.75);
+    gfx.lineBetween(cx - s * 0.75, cy - s * 0.75, cx + s * 0.75, cy + s * 0.75);
+  } else if (roleId === 'reaper') {
+    gfx.fillTriangle(cx + s * 0.8, cy - s * 0.8, cx - s * 0.15, cy + s * 0.35, cx - s * 0.4, cy + s * 0.05);
+    gfx.lineStyle(2, color, 1);
+    gfx.lineBetween(cx - s * 0.7, cy + s * 0.7, cx - s * 0.15, cy + s * 0.15);
+  } else if (roleId === 'deadeye') {
+    gfx.lineStyle(1.8, color, 1);
+    gfx.strokeCircle(cx, cy, s * 0.75);
+    gfx.fillCircle(cx, cy, s * 0.26);
+  } else {
+    gfx.fillRect(cx - s * 0.25, cy - s * 0.75, s * 0.5, s * 1.5);
+    gfx.fillRect(cx - s * 0.75, cy - s * 0.25, s * 1.5, s * 0.5);
+  }
+}
+
+/**
  * Draws a row of 1-5 glowing rarity stars centered at (cx, cy).
  */
 export function drawStarRow(
@@ -210,13 +295,16 @@ export function drawStarRow(
   filledStars: number,
   maxStars = 5,
   spacing = 22,
+  starRadius = 8.5,
+  litColor = 0xffd166,
+  dimmedAlpha = 1,
 ): void {
   const startX = cx - ((maxStars - 1) * spacing) / 2;
   for (let i = 0; i < maxStars; i++) {
     const sx = startX + i * spacing;
     const isLit = i < filledStars;
-    const rOuter = 8.5;
-    const rInner = 3.8;
+    const rOuter = starRadius;
+    const rInner = starRadius * 0.45;
     const pts: Phaser.Geom.Point[] = [];
     for (let p = 0; p < 10; p++) {
       const angle = -Math.PI / 2 + (p * Math.PI) / 5;
@@ -224,14 +312,14 @@ export function drawStarRow(
       pts.push(new Phaser.Geom.Point(sx + Math.cos(angle) * r, cy + Math.sin(angle) * r));
     }
     if (isLit) {
-      gfx.fillStyle(0xffd166, 1);
+      gfx.fillStyle(litColor, dimmedAlpha);
       gfx.fillPoints(pts, true);
-      gfx.lineStyle(1, 0xfff3b0, 0.9);
+      gfx.lineStyle(1, 0xffffff, 0.75 * dimmedAlpha);
       gfx.strokePoints(pts, true);
     } else {
-      gfx.fillStyle(0x1e293b, 0.75);
+      gfx.fillStyle(0x1e293b, 0.75 * dimmedAlpha);
       gfx.fillPoints(pts, true);
-      gfx.lineStyle(1, 0x475569, 0.7);
+      gfx.lineStyle(1, 0x475569, 0.7 * dimmedAlpha);
       gfx.strokePoints(pts, true);
     }
   }
@@ -291,6 +379,80 @@ export function drawSkillIcon(
 }
 
 /**
+ * Renders a compact hero portrait inside a Hero List card:
+ * - Supports drop-in `hero.artworkUrl` texture (`hero-art-${def.id}`)
+ * - Falls back to a stylized hero silhouette + glowing elemental crest over a mini elemental pedestal
+ * - In Gallery mode when `!owned`, renders as a dark silhouette
+ */
+export function createHeroCardPortrait(
+  scene: Phaser.Scene,
+  container: Phaser.GameObjects.Container,
+  def: HeroDef,
+  owned: boolean,
+  cx: number,
+  cy: number,
+  data: GameDataBundle,
+): void {
+  const pal = getElementPalette(def.element, data);
+  const alpha = owned ? 1 : 0.4;
+
+  const ped = scene.add.graphics();
+  ped.fillStyle(pal.dark, 0.75 * alpha);
+  ped.fillEllipse(cx, cy + 40, 88, 20);
+  ped.lineStyle(1.4, owned ? pal.glow : 0x475569, 0.75 * alpha);
+  ped.strokeEllipse(cx, cy + 40, 88, 20);
+  container.add(ped);
+
+  const artKey = def.artworkUrl ? `hero-art-${def.id}` : null;
+  if (artKey && scene.textures.exists(artKey)) {
+    const img = scene.add.image(cx, cy, artKey).setOrigin(0.5);
+    const maxH = 88;
+    if (img.height > maxH) {
+      img.setScale(maxH / img.height);
+    }
+    if (!owned) {
+      img.setTint(0x0b101d);
+      img.setAlpha(0.75);
+    }
+    container.add(img);
+    return;
+  }
+
+  const sil = scene.add.graphics();
+  const bodyFill = owned ? 0x162038 : 0x090d16;
+  const lineCol = owned ? pal.glow : 0x334155;
+
+  sil.fillStyle(owned ? 0x0b1222 : 0x070a12, 0.92);
+  sil.fillTriangle(cx, cy - 26, cx - 28, cy + 36, cx + 28, cy + 36);
+  sil.lineStyle(1.2, owned ? pal.main : 0x334155, 0.55);
+  sil.strokeTriangle(cx, cy - 26, cx - 28, cy + 36, cx + 28, cy + 36);
+
+  sil.fillStyle(bodyFill, 0.98);
+  sil.fillRoundedRect(cx - 13, cy - 18, 26, 36, 6);
+  sil.fillEllipse(cx - 17, cy - 12, 14, 10);
+  sil.fillEllipse(cx + 17, cy - 12, 14, 10);
+  sil.lineStyle(1.2, lineCol, 0.65);
+  sil.strokeRoundedRect(cx - 13, cy - 18, 26, 36, 6);
+
+  sil.fillStyle(bodyFill, 0.98);
+  sil.fillCircle(cx, cy - 29, 10);
+  sil.lineStyle(1.2, lineCol, 0.7);
+  sil.strokeCircle(cx, cy - 29, 10);
+
+  if (owned) {
+    sil.fillStyle(pal.glow, 0.9);
+    sil.fillRoundedRect(cx - 5, cy - 30, 10, 2.5, 1);
+    sil.fillStyle(0x090e1a, 0.92);
+    sil.fillCircle(cx, cy - 1, 11);
+    sil.lineStyle(1.2, pal.glow, 0.85);
+    sil.strokeCircle(cx, cy - 1, 11);
+    drawElementalCrest(sil, def.element, cx, cy - 1, 6, pal.main);
+  }
+
+  container.add(sil);
+}
+
+/**
  * Builds the Hero Stage Slot on the left side:
  * - Layered glowing circular elemental pedestal
  * - Subtle ambient light rays and rising particles
@@ -302,8 +464,11 @@ export function createHeroStageSlot(
   def: HeroDef,
   centerX: number,
   floorY: number,
+  data?: GameDataBundle,
+  rarityColor?: number,
 ): void {
-  const pal = getElementPalette(def.element);
+  const pal = getElementPalette(def.element, data);
+  const accentCol = rarityColor ?? pal.glow;
 
   // 1. Ambient radial backdrop glow behind hero
   const bgGlow = scene.add.graphics();
@@ -327,8 +492,8 @@ export function createHeroStageSlot(
   // Ground shadow
   pedGfx.fillStyle(0x04070f, 0.65);
   pedGfx.fillEllipse(centerX, floorY + 18, 320, 74);
-  // Outer elemental aura ring
-  pedGfx.lineStyle(2, pal.main, 0.55);
+  // Outer elemental/rarity aura ring
+  pedGfx.lineStyle(2, accentCol, 0.65);
   pedGfx.strokeEllipse(centerX, floorY + 6, 300, 66);
   // Stone/metallic pedestal base
   pedGfx.fillStyle(0x131b2e, 0.95);
