@@ -10,6 +10,12 @@ import {
   sortEventsForSidebar,
 } from '../core/eventSystem';
 import {
+  getEventShopPurchasedCount,
+  getEventShopState,
+  purchaseEventShopItem,
+  type EventShopState,
+} from '../core/eventShop';
+import {
   generateTowerFloor,
   getEventTokenBalance,
   getEventTowerProgress,
@@ -21,6 +27,7 @@ import { calculateTeamPower } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
 import type {
   ElementId,
+  EventShopItemDef,
   EventTabId,
   GameDataBundle,
   GameEventDef,
@@ -49,6 +56,8 @@ export class EventScene extends Phaser.Scene {
   private requestedInitialTab?: EventTabId;
 
   private contentContainer?: Phaser.GameObjects.Container;
+  private modalContainer?: Phaser.GameObjects.Container;
+  private toastText?: Phaser.GameObjects.Text;
   private countdownText?: Phaser.GameObjects.Text;
   private countdownTimer?: Phaser.Time.TimerEvent;
   private lastKnownStatus?: string;
@@ -541,19 +550,24 @@ export class EventScene extends Phaser.Scene {
     const tabGap = 14;
     const tabStartX =
       cx - ((ev.tabs.length * tabW + (ev.tabs.length - 1) * tabGap) / 2) + tabW / 2;
-    const tabsDisabled = status === 'ended';
+    const shopState =
+      ev.id === this.gameData.eventShop.eventId
+        ? getEventShopState(ev, this.gameData.eventShop, now)
+        : ({ open: false, reason: 'closed', graceDaysRemaining: 0 } as const);
 
     ev.tabs.forEach((tabId, idx) => {
       const tx = tabStartX + idx * (tabW + tabGap);
-      const isSelected = !tabsDisabled && this.selectedTab === tabId;
+      const isTabDisabled =
+        status === 'ended' && !(tabId === 'toko' && shopState.open);
+      const isSelected = !isTabDisabled && this.selectedTab === tabId;
       createRpgButton(this, tx, tabY, tabW, 38, TAB_LABELS[tabId], {
         variant: isSelected ? 'gold' : 'neutral',
-        disabled: tabsDisabled,
+        disabled: isTabDisabled,
         fontSize: '14px',
         radius: 8,
         container: root,
         onClick: () => {
-          if (tabsDisabled) return;
+          if (isTabDisabled) return;
           this.selectedTab = tabId;
           this.rebuildUI();
         },
@@ -569,6 +583,28 @@ export class EventScene extends Phaser.Scene {
       shadow: false,
       container: root,
     });
+
+    if (this.selectedTab === 'toko' && ev.id === this.gameData.eventShop.eventId) {
+      if (!shopState.open) {
+        const msg =
+          shopState.reason === 'upcoming'
+            ? `${formatEventCountdown(ev, now)} — Toko belum dibuka.`
+            : 'Toko event sudah ditutup setelah masa grace berakhir.';
+        root.add(
+          this.add
+            .text(cx, 494, msg, {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '18px',
+              fontStyle: 'bold',
+              color: '#94a3b8',
+            })
+            .setOrigin(0.5),
+        );
+        return;
+      }
+      this.renderShopTab(root, ev, cx, shopState);
+      return;
+    }
 
     if (status !== 'active') {
       const lockedMessage =
@@ -944,5 +980,322 @@ export class EventScene extends Phaser.Scene {
 
     // Keep unused parameter reference clean
     void cx;
+  }
+
+  private renderShopTab(
+    root: Phaser.GameObjects.Container,
+    ev: GameEventDef,
+    cx: number,
+    shopState: Extract<EventShopState, { open: true }>,
+  ): void {
+    const items = this.gameData.eventShop.items;
+    const tokens = getEventTokenBalance(this.saveData, ev.id);
+
+    if (shopState.inGracePeriod) {
+      drawRpgPanel(this, cx, 326, 460, 26, {
+        fill: 0x2b1d12,
+        borderColor: 0xffd166,
+        borderWidth: 1,
+        radius: 6,
+        shadow: false,
+        container: root,
+      });
+      root.add(
+        this.add
+          .text(
+            cx,
+            326,
+            `Toko ditutup dalam ${shopState.graceDaysRemaining} hari`,
+            {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: '#ffd166',
+            },
+          )
+          .setOrigin(0.5),
+      );
+    }
+
+    const cols = 4;
+    const cardW = 212;
+    const cardH = 148;
+    const gapX = 14;
+    const gapY = 14;
+    const totalW = cols * cardW + (cols - 1) * gapX;
+    const startX = cx - totalW / 2 + cardW / 2;
+    const startY = shopState.inGracePeriod ? 420 : 410;
+
+    const iconStyle: Record<string, { fill: number; tag: string; tex?: string }> = {
+      legendTicket: { fill: 0x6d28d9, tag: 'TL' },
+      fragment: { fill: 0x7c3aed, tag: 'FRAG' },
+      expMaterial: { fill: 0x1d4ed8, tag: 'EXP' },
+      gearMaterial: { fill: 0x334155, tag: 'GEAR' },
+      gem: { fill: 0x5b21b6, tag: 'GEM', tex: 'gem-icon' },
+      gold: { fill: 0xb45309, tag: 'GOLD', tex: 'gold-icon' },
+      gachaTicket: { fill: 0x0f766e, tag: 'TIX', tex: 'ticket-icon' },
+    };
+
+    items.forEach((item, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+
+      const purchased = getEventShopPurchasedCount(this.saveData, ev.id, item.id);
+      const soldOut = purchased >= item.maxPurchases;
+      const hasEnough = tokens >= item.price;
+
+      drawRpgPanel(this, x, y, cardW, cardH, {
+        fill: soldOut ? 0x111521 : 0x131b2e,
+        fillAlpha: soldOut ? 0.65 : 0.96,
+        borderColor: soldOut ? 0x2b3347 : 0x4d5870,
+        borderWidth: 1,
+        radius: 10,
+        shadow: false,
+        container: root,
+      });
+
+      const st = iconStyle[item.rewardType] ?? { fill: 0x334155, tag: 'ITEM' };
+      const iconBox = drawRpgPanel(this, x - 68, y - 34, 42, 42, {
+        fill: st.fill,
+        borderColor: soldOut ? 0x334155 : 0xc99a49,
+        borderWidth: 1,
+        radius: 8,
+        shadow: false,
+        container: root,
+      });
+      if (soldOut) iconBox.setAlpha(0.5);
+
+      if (st.tex && this.textures.exists(st.tex)) {
+        const img = this.add.image(x - 68, y - 34, st.tex).setDisplaySize(26, 26);
+        if (soldOut) img.setAlpha(0.45);
+        root.add(img);
+      } else {
+        root.add(
+          this.add
+            .text(x - 68, y - 34, st.tag, {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '11px',
+              fontStyle: 'bold',
+              color: soldOut ? '#64748b' : '#f8fafc',
+            })
+            .setOrigin(0.5),
+        );
+      }
+
+      root.add(
+        this.add
+          .text(x - 38, y - 42, item.nama, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: soldOut ? '#64748b' : '#f8fafc',
+            wordWrap: { width: 132 },
+          })
+          .setOrigin(0, 0.5),
+      );
+
+      root.add(
+        this.add
+          .text(x - 38, y - 20, `x${item.amount.toLocaleString('en-US')}`, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: soldOut ? '#475569' : '#ffd166',
+          })
+          .setOrigin(0, 0.5),
+      );
+
+      root.add(
+        this.add
+          .text(
+            x + 92,
+            y + 6,
+            soldOut ? 'Habis' : `${purchased}/${item.maxPurchases}`,
+            {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '11px',
+              fontStyle: 'bold',
+              color: soldOut ? '#ef476f' : '#94a3b8',
+            },
+          )
+          .setOrigin(1, 0.5),
+      );
+
+      if (this.textures.exists('eclipse-token-icon')) {
+        const tIcon = this.add
+          .image(x - 76, y + 6, 'eclipse-token-icon')
+          .setDisplaySize(18, 18);
+        if (soldOut) tIcon.setAlpha(0.45);
+        root.add(tIcon);
+      }
+
+      root.add(
+        this.add
+          .text(x - 62, y + 6, `${item.price}`, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: soldOut
+              ? '#64748b'
+              : hasEnough
+                ? '#fde68a'
+                : '#ef476f',
+          })
+          .setOrigin(0, 0.5),
+      );
+
+      createRpgButton(
+        this,
+        x,
+        y + 42,
+        180,
+        30,
+        soldOut ? 'Habis' : 'Tukar',
+        {
+          variant: soldOut ? 'neutral' : 'gold',
+          disabled: soldOut || !hasEnough,
+          fontSize: '12px',
+          radius: 7,
+          container: root,
+          onClick: () => {
+            if (soldOut || !hasEnough) return;
+            this.openPurchaseConfirmModal(ev, item);
+          },
+        },
+      );
+    });
+
+    if (import.meta.env.DEV) {
+      createRpgButton(this, cx + 368, 660, 148, 26, 'DEV +1000 Token', {
+        variant: 'neutral',
+        fontSize: '10px',
+        radius: 6,
+        container: root,
+        onClick: () => {
+          this.saveData = saveProgress({
+            ...this.saveData,
+            eventTokens: {
+              ...(this.saveData.eventTokens ?? {}),
+              [ev.id]: getEventTokenBalance(this.saveData, ev.id) + 1000,
+            },
+          });
+          this.rebuildUI();
+        },
+      });
+    }
+  }
+
+  private openPurchaseConfirmModal(
+    ev: GameEventDef,
+    item: EventShopItemDef,
+  ): void {
+    if (this.modalContainer) {
+      this.modalContainer.destroy();
+    }
+
+    const container = this.add.container(0, 0).setDepth(140);
+    this.modalContainer = container;
+
+    const currentTokens = getEventTokenBalance(this.saveData, ev.id);
+    const remainingTokens = currentTokens - item.price;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.78)
+      .setInteractive();
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 440, 236, {
+      fill: 0x131826,
+      borderColor: 0xc99a49,
+      borderWidth: 2,
+      radius: 12,
+      corners: true,
+    });
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 80, 'Konfirmasi Tukar', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '20px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    const body = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 18,
+        `${item.nama} x${item.amount.toLocaleString('en-US')}\nHarga: ${item.price} Token Gerhana\nSisa Token setelah tukar: ${remainingTokens.toLocaleString('en-US')}`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          color: '#e2e8f0',
+          align: 'center',
+          lineSpacing: 6,
+        },
+      )
+      .setOrigin(0.5);
+
+    container.add([backdrop, panel, title, body]);
+
+    createRpgButton(this, GAME_WIDTH / 2 - 86, GAME_HEIGHT / 2 + 72, 140, 40, 'Batal', {
+      variant: 'neutral',
+      fontSize: '14px',
+      container,
+      onClick: () => {
+        container.destroy();
+        this.modalContainer = undefined;
+      },
+    });
+
+    createRpgButton(this, GAME_WIDTH / 2 + 86, GAME_HEIGHT / 2 + 72, 140, 40, 'Tukar', {
+      variant: 'gold',
+      fontSize: '14px',
+      container,
+      onClick: () => {
+        const res = purchaseEventShopItem(
+          this.saveData,
+          ev.id,
+          item.id,
+          this.gameData,
+        );
+        container.destroy();
+        this.modalContainer = undefined;
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        this.rebuildUI();
+        this.showToast(
+          `Berhasil menukar ${item.nama} x${item.amount.toLocaleString('en-US')}!`,
+        );
+      },
+    });
+  }
+
+  private showToast(message: string): void {
+    if (this.toastText) {
+      this.toastText.destroy();
+    }
+    const txt = this.add
+      .text(GAME_WIDTH / 2, 74, message, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#0f172aee',
+        padding: { x: 14, y: 7 },
+      })
+      .setOrigin(0.5)
+      .setDepth(200);
+
+    this.toastText = txt;
+    this.time.delayedCall(2200, () => {
+      if (this.toastText === txt) {
+        txt.destroy();
+        this.toastText = undefined;
+      }
+    });
   }
 }

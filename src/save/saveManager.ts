@@ -118,6 +118,7 @@ export interface SaveData {
   seenEventIds?: string[];
   eventTokens?: Record<string, number>;
   eventTowers?: Record<string, EventTowerProgressSave>;
+  eventShopPurchases?: Record<string, Record<string, number>>;
   quests?: QuestStateSave;
   lastOnlineAt: number;
   updatedAt: number;
@@ -161,6 +162,7 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
     seenEventIds: [],
     eventTokens: {},
     eventTowers: {},
+    eventShopPurchases: {},
     lastOnlineAt: now,
     updatedAt: now,
   };
@@ -248,6 +250,12 @@ export function migrateSaveData(raw: unknown): SaveData {
     normalized = {
       ...normalized,
       eventTowers: {},
+    };
+  }
+  if (normalized.eventShopPurchases === undefined) {
+    normalized = {
+      ...normalized,
+      eventShopPurchases: {},
     };
   }
 
@@ -378,6 +386,21 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
         !entry.claimedMilestones.every((m) => isPositiveInt(m))
       ) {
         throw new Error('Entri progres menara event tidak valid.');
+      }
+    }
+  }
+  if (data.eventShopPurchases !== undefined) {
+    if (!isPlainObject(data.eventShopPurchases)) {
+      throw new Error('eventShopPurchases tidak valid.');
+    }
+    for (const eventEntry of Object.values(data.eventShopPurchases)) {
+      if (!isPlainObject(eventEntry)) {
+        throw new Error('Entri eventShopPurchases tidak valid.');
+      }
+      for (const count of Object.values(eventEntry)) {
+        if (!isNonNegativeInt(count)) {
+          throw new Error('Jumlah pembelian toko event harus >= 0.');
+        }
       }
     }
   }

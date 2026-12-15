@@ -4,6 +4,7 @@ import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
 import eventsJson from './events.json';
+import eventShopJson from './eventShop.json';
 import eventTowerJson from './eventTower.json';
 import gachaConfigJson from './gachaConfig.json';
 import heroesJson from './heroes.json';
@@ -19,6 +20,7 @@ import type {
   DropConfigData,
   ElementId,
   ElementsData,
+  EventShopConfigData,
   EventTabId,
   EventTowerConfigData,
   EventsData,
@@ -355,6 +357,40 @@ function validateEventTower(
   assert(data.rewards.milestoneGem >= 0, 'milestoneGem must be >= 0');
 }
 
+function validateEventShop(
+  data: EventShopConfigData,
+  eventsData: EventsData,
+  heroIds: Set<string>,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventShop.eventId "${data.eventId}" not found in events.json`,
+  );
+  assert(
+    typeof data.shopGraceDays === 'number' && data.shopGraceDays >= 0,
+    'eventShop.shopGraceDays must be >= 0',
+  );
+  assert(
+    Array.isArray(data.items) && data.items.length > 0,
+    'eventShop.items must not be empty',
+  );
+  const seenIds = new Set<string>();
+  for (const item of data.items) {
+    assert(typeof item.id === 'string' && item.id.length > 0, 'eventShop item id required');
+    assert(!seenIds.has(item.id), `Duplicate eventShop item id "${item.id}"`);
+    seenIds.add(item.id);
+    assert(item.amount > 0, `eventShop "${item.id}" amount must be > 0`);
+    assert(item.price > 0, `eventShop "${item.id}" price must be > 0`);
+    assert(item.maxPurchases > 0, `eventShop "${item.id}" maxPurchases must be > 0`);
+    if (item.rewardType === 'fragment') {
+      assert(
+        typeof item.heroId === 'string' && heroIds.has(item.heroId),
+        `eventShop "${item.id}" references unknown heroId "${String(item.heroId)}"`,
+      );
+    }
+  }
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -380,6 +416,7 @@ export function loadGameData(): GameDataBundle {
   const afkConfig = afkConfigJson as AfkConfigData;
   const events = eventsJson as EventsData;
   const eventTower = eventTowerJson as EventTowerConfigData;
+  const eventShop = eventShopJson as EventShopConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -395,6 +432,7 @@ export function loadGameData(): GameDataBundle {
   validateAfkConfig(afkConfig);
   validateEvents(events, elementIds);
   validateEventTower(eventTower, events, heroIds);
+  validateEventShop(eventShop, events, heroIds);
 
   cachedBundle = {
     elements,
@@ -411,6 +449,7 @@ export function loadGameData(): GameDataBundle {
     afkConfig,
     events,
     eventTower,
+    eventShop,
   };
   return cachedBundle;
 }

@@ -338,6 +338,31 @@ export interface EventTowerConfigData {
   rewards: EventTowerRewardsDef;
 }
 
+export type EventShopRewardType =
+  | 'legendTicket'
+  | 'fragment'
+  | 'expMaterial'
+  | 'gearMaterial'
+  | 'gem'
+  | 'gold'
+  | 'gachaTicket';
+
+export interface EventShopItemDef {
+  id: string;
+  nama: string;
+  rewardType: EventShopRewardType;
+  heroId?: string;
+  amount: number;
+  price: number;
+  maxPurchases: number;
+}
+
+export interface EventShopConfigData {
+  eventId: string;
+  shopGraceDays: number;
+  items: EventShopItemDef[];
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -353,4 +378,5 @@ export interface GameDataBundle {
   afkConfig: AfkConfigData;
   events: EventsData;
   eventTower: EventTowerConfigData;
+  eventShop: EventShopConfigData;
 }
