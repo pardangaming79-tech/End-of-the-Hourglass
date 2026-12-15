@@ -107,6 +107,8 @@ describe('Save System — Export/Import & Checksum Validation', () => {
     expect(migrated.currencies.legendTicket).toBe(0);
     expect(migrated.gachaPity?.legendPoolPullsSinceLegend).toBe(0);
     expect(migrated.seenEventIds).toEqual([]);
+    expect(migrated.eventTokens).toEqual({});
+    expect(migrated.eventTowers).toEqual({});
 
     // Also test importing an old Save Code whose payload lacks legendTicket
     const json = JSON.stringify(legacyV2);

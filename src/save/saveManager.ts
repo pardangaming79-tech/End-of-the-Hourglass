@@ -65,6 +65,11 @@ export interface AfkChestSave {
   quickBattleCount: number;
 }
 
+export interface EventTowerProgressSave {
+  highestClearedFloor: number;
+  claimedMilestones: number[];
+}
+
 export interface SaveData {
   version: number;
   playerLevel: number;
@@ -79,6 +84,8 @@ export interface SaveData {
   afkChest?: AfkChestSave;
   favoriteHeroIds?: string[];
   seenEventIds?: string[];
+  eventTokens?: Record<string, number>;
+  eventTowers?: Record<string, EventTowerProgressSave>;
   lastOnlineAt: number;
   updatedAt: number;
 }
@@ -119,6 +126,8 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
       legendPoolPullsSinceLegend: 0,
     },
     seenEventIds: [],
+    eventTokens: {},
+    eventTowers: {},
     lastOnlineAt: now,
     updatedAt: now,
   };
@@ -194,6 +203,18 @@ export function migrateSaveData(raw: unknown): SaveData {
     normalized = {
       ...normalized,
       seenEventIds: [],
+    };
+  }
+  if (normalized.eventTokens === undefined) {
+    normalized = {
+      ...normalized,
+      eventTokens: {},
+    };
+  }
+  if (normalized.eventTowers === undefined) {
+    normalized = {
+      ...normalized,
+      eventTowers: {},
     };
   }
 
@@ -301,6 +322,31 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
       !data.seenEventIds.every((id) => typeof id === 'string' && id.length > 0))
   ) {
     throw new Error('seenEventIds tidak valid.');
+  }
+  if (data.eventTokens !== undefined) {
+    if (!isPlainObject(data.eventTokens)) {
+      throw new Error('eventTokens tidak valid.');
+    }
+    for (const val of Object.values(data.eventTokens)) {
+      if (!isNonNegativeInt(val)) {
+        throw new Error('Nilai eventTokens harus >= 0.');
+      }
+    }
+  }
+  if (data.eventTowers !== undefined) {
+    if (!isPlainObject(data.eventTowers)) {
+      throw new Error('eventTowers tidak valid.');
+    }
+    for (const entry of Object.values(data.eventTowers)) {
+      if (
+        !isPlainObject(entry) ||
+        !isNonNegativeInt(entry.highestClearedFloor) ||
+        !Array.isArray(entry.claimedMilestones) ||
+        !entry.claimedMilestones.every((m) => isPositiveInt(m))
+      ) {
+        throw new Error('Entri progres menara event tidak valid.');
+      }
+    }
   }
 }
 

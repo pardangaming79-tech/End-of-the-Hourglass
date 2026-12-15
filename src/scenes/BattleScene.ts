@@ -13,6 +13,12 @@ import {
   findStageById,
   type StageVictoryOutcome,
 } from '../core/campaignProgress';
+import {
+  applyTowerVictoryRewards,
+  generateTowerFloor,
+  type TowerFloorPlan,
+  type TowerVictoryOutcome,
+} from '../core/eventTower';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { getElementRelation } from '../core/elementSystem';
 import { calculateTeamPower } from '../core/powerCalculator';
@@ -47,6 +53,10 @@ interface PortraitVisual {
 
 export interface BattleSceneInitData {
   stageId?: string;
+  eventTower?: {
+    eventId: string;
+    floor: number;
+  };
 }
 
 const SPEED_OPTIONS = [1, 2, 3] as const;
@@ -56,6 +66,8 @@ export class BattleScene extends Phaser.Scene {
   private saveData!: SaveData;
   private activeStage?: StageDef;
   private requestedStageId?: string;
+  private requestedEventTower?: { eventId: string; floor: number };
+  private activeTowerFloorPlan?: TowerFloorPlan;
 
   private engine!: BattleEngine;
   private unitVisuals = new Map<string, UnitVisual>();
@@ -77,6 +89,7 @@ export class BattleScene extends Phaser.Scene {
 
   init(data?: BattleSceneInitData): void {
     this.requestedStageId = data?.stageId;
+    this.requestedEventTower = data?.eventTower;
   }
 
   create(): void {
@@ -86,6 +99,8 @@ export class BattleScene extends Phaser.Scene {
     this.isPaused = false;
     this.endOverlayShown = false;
     this.endModalContainer = undefined;
+    this.activeStage = undefined;
+    this.activeTowerFloorPlan = undefined;
 
     this.dataBundle = loadGameData();
     this.saveData = loadSave();
@@ -98,16 +113,28 @@ export class BattleScene extends Phaser.Scene {
       );
     }
 
-    const stageId = this.requestedStageId ?? '1-1';
-    this.activeStage = findStageById(stageId, this.dataBundle);
-
     let playerTeam = buildPlayerTeamFromSave(this.saveData, this.dataBundle);
-    let enemyTeam = this.activeStage
-      ? buildEnemyTeamFromStage(this.activeStage, this.dataBundle)
-      : [];
-    let stageName = this.activeStage
-      ? `${this.activeStage.id} • ${this.activeStage.nama}`
-      : 'Battle';
+    let enemyTeam: ReturnType<typeof buildEnemyTeamFromStage> = [];
+    let stageName = 'Battle';
+
+    if (this.requestedEventTower) {
+      const floorPlan = generateTowerFloor(
+        this.requestedEventTower.floor,
+        this.dataBundle,
+      );
+      this.activeTowerFloorPlan = floorPlan;
+      enemyTeam = floorPlan.enemies;
+      stageName = `Menara Gerhana • Lt. ${floorPlan.floor}${floorPlan.isBoss ? ' (BOSS)' : ''}`;
+    } else {
+      const stageId = this.requestedStageId ?? '1-1';
+      this.activeStage = findStageById(stageId, this.dataBundle);
+      enemyTeam = this.activeStage
+        ? buildEnemyTeamFromStage(this.activeStage, this.dataBundle)
+        : [];
+      stageName = this.activeStage
+        ? `${this.activeStage.id} • ${this.activeStage.nama}`
+        : 'Battle';
+    }
 
     if (playerTeam.length === 0 || enemyTeam.length === 0) {
       const sample = createSampleBattleTeams(this.dataBundle);
@@ -649,6 +676,20 @@ export class BattleScene extends Phaser.Scene {
     this.endOverlayShown = true;
 
     if (status === 'victory') {
+      if (this.requestedEventTower) {
+        const res = applyTowerVictoryRewards(
+          this.saveData,
+          this.requestedEventTower.eventId,
+          this.requestedEventTower.floor,
+          this.dataBundle,
+        );
+        if (res.ok) {
+          this.saveData = saveProgress(res.save);
+        }
+        this.showTowerVictoryOverlay(res.ok ? res : undefined);
+        return;
+      }
+
       let outcome: StageVictoryOutcome | undefined;
       if (this.activeStage) {
         outcome = applyStageVictoryRewards(
@@ -847,6 +888,129 @@ export class BattleScene extends Phaser.Scene {
     ]);
   }
 
+  private showTowerVictoryOverlay(outcome: TowerVictoryOutcome | undefined): void {
+    this.clearEndModal();
+    const container = this.add.container(0, 0).setDepth(120);
+    this.endModalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.76)
+      .setInteractive();
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 540, 290, {
+      fill: 0x161b26,
+      borderColor: 0x4aa380,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 100, 'VICTORY!', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '38px',
+        fontStyle: 'bold',
+        color: '#06d6a0',
+      })
+      .setOrigin(0.5);
+
+    const lines: string[] = [];
+    if (outcome) {
+      if (outcome.tokensEarned > 0) {
+        lines.push(
+          `+${outcome.tokensEarned} ${this.dataBundle.eventTower.rewards.tokenName}`,
+        );
+      } else {
+        lines.push('Lantai sudah pernah diselesaikan (Tanpa Reward)');
+      }
+      if (outcome.milestoneReached !== null) {
+        lines.push(
+          `Milestone Lt. ${outcome.milestoneReached}: +${outcome.legendTicketsEarned} Tiket Legenda, +${outcome.gemEarned} Gem!`,
+        );
+      }
+      if (outcome.towerCompleted) {
+        lines.push('Selamat! Seluruh 250 lantai Menara selesai!');
+      }
+    }
+
+    const dropTxt = this.add
+      .text(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 18,
+        lines.join('\n') || 'Lantai Menara berhasil diselesaikan!',
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+          align: 'center',
+          wordWrap: { width: 480 },
+        },
+      )
+      .setOrigin(0.5);
+
+    const nextFloor = outcome?.nextFloor ?? null;
+    const nextBtn = this.createControlButton(
+      GAME_WIDTH / 2 - 168,
+      GAME_HEIGHT / 2 + 90,
+      142,
+      44,
+      'Lanjut',
+      0x059669,
+      () => {
+        if (nextFloor && this.requestedEventTower) {
+          this.scene.restart({
+            eventTower: {
+              eventId: this.requestedEventTower.eventId,
+              floor: nextFloor,
+            },
+          });
+        } else {
+          this.scene.start(SceneKey.Event, { initialTab: 'stage' });
+        }
+      },
+    );
+
+    const retryBtn = this.createControlButton(
+      GAME_WIDTH / 2 - 14,
+      GAME_HEIGHT / 2 + 90,
+      132,
+      44,
+      'Ulangi',
+      0x2b6cb0,
+      () => {
+        this.scene.restart({ eventTower: this.requestedEventTower });
+      },
+    );
+
+    const backBtn = this.createControlButton(
+      GAME_WIDTH / 2 + 158,
+      GAME_HEIGHT / 2 + 90,
+      176,
+      44,
+      'Kembali ke Menara',
+      0x253252,
+      () => {
+        this.scene.start(SceneKey.Event, { initialTab: 'stage' });
+      },
+    );
+
+    container.add([
+      backdrop,
+      panel,
+      title,
+      dropTxt,
+      nextBtn.gfx,
+      nextBtn.bg,
+      nextBtn.label,
+      retryBtn.gfx,
+      retryBtn.bg,
+      retryBtn.label,
+      backBtn.gfx,
+      backBtn.bg,
+      backBtn.label,
+    ]);
+  }
+
   private showDefeatOverlay(): void {
     this.clearEndModal();
     const container = this.add.container(0, 0).setDepth(120);
@@ -873,7 +1037,10 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const teamPower = calculateTeamPower(this.saveData, this.dataBundle);
-    const recPower = this.activeStage?.recommendedPower ?? 0;
+    const recPower =
+      this.activeTowerFloorPlan?.totalPower ??
+      this.activeStage?.recommendedPower ??
+      0;
     const tips: string[] = [];
     if (recPower > 0 && teamPower < recPower) {
       tips.push(
@@ -903,7 +1070,11 @@ export class BattleScene extends Phaser.Scene {
       'Ulangi',
       0x2b6cb0,
       () => {
-        this.scene.restart({ stageId: this.activeStage?.id });
+        if (this.requestedEventTower) {
+          this.scene.restart({ eventTower: this.requestedEventTower });
+        } else {
+          this.scene.restart({ stageId: this.activeStage?.id });
+        }
       },
     );
 
@@ -924,10 +1095,14 @@ export class BattleScene extends Phaser.Scene {
       GAME_HEIGHT / 2 + 94,
       138,
       44,
-      'Lobby',
+      this.requestedEventTower ? 'Menara' : 'Lobby',
       0x253252,
       () => {
-        this.scene.start(SceneKey.Lobby);
+        if (this.requestedEventTower) {
+          this.scene.start(SceneKey.Event, { initialTab: 'stage' });
+        } else {
+          this.scene.start(SceneKey.Lobby);
+        }
       },
     );
 

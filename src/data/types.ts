@@ -304,6 +304,40 @@ export interface EventsData {
   events: GameEventDef[];
 }
 
+export interface EventTowerGrowthDef {
+  linearPerFloor: number;
+  steepFactor: number;
+  steepExponent: number;
+}
+
+export interface EventTowerEnemyTemplatesDef {
+  lightDark: string[];
+  accent: string[];
+  bossIds: string[];
+}
+
+export interface EventTowerRewardsDef {
+  tokenId: string;
+  tokenName: string;
+  normalFloorToken: number;
+  bossFloorToken: number;
+  milestoneEvery: number;
+  milestoneLegendTickets: number;
+  milestoneGem: number;
+}
+
+export interface EventTowerConfigData {
+  eventId: string;
+  totalFloors: number;
+  basePower: number;
+  growth: EventTowerGrowthDef;
+  bossEvery: number;
+  bossScaleMultiplier: number;
+  finalBossScaleMultiplier: number;
+  enemyTemplates: EventTowerEnemyTemplatesDef;
+  rewards: EventTowerRewardsDef;
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -318,4 +352,5 @@ export interface GameDataBundle {
   dropConfig: DropConfigData;
   afkConfig: AfkConfigData;
   events: EventsData;
+  eventTower: EventTowerConfigData;
 }

@@ -4,6 +4,7 @@ import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
 import eventsJson from './events.json';
+import eventTowerJson from './eventTower.json';
 import gachaConfigJson from './gachaConfig.json';
 import heroesJson from './heroes.json';
 import powerConfigJson from './powerConfig.json';
@@ -19,6 +20,7 @@ import type {
   ElementId,
   ElementsData,
   EventTabId,
+  EventTowerConfigData,
   EventsData,
   GachaConfigData,
   GameDataBundle,
@@ -319,6 +321,40 @@ function validateEvents(data: EventsData, elementIds: Set<ElementId>): void {
   }
 }
 
+function validateEventTower(
+  data: EventTowerConfigData,
+  eventsData: EventsData,
+  heroIds: Set<string>,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventTower.eventId "${data.eventId}" not found in events.json`,
+  );
+  assert(data.totalFloors >= 1, 'eventTower.totalFloors must be >= 1');
+  assert(data.basePower > 0, 'eventTower.basePower must be > 0');
+  assert(data.bossEvery >= 1, 'eventTower.bossEvery must be >= 1');
+  assert(
+    data.enemyTemplates.lightDark.length > 0,
+    'eventTower.enemyTemplates.lightDark must not be empty',
+  );
+  assert(
+    data.enemyTemplates.bossIds.length > 0,
+    'eventTower.enemyTemplates.bossIds must not be empty',
+  );
+  for (const id of [
+    ...data.enemyTemplates.lightDark,
+    ...data.enemyTemplates.accent,
+    ...data.enemyTemplates.bossIds,
+  ]) {
+    assert(heroIds.has(id), `eventTower references unknown hero "${id}"`);
+  }
+  assert(data.rewards.normalFloorToken > 0, 'normalFloorToken must be > 0');
+  assert(data.rewards.bossFloorToken > 0, 'bossFloorToken must be > 0');
+  assert(data.rewards.milestoneEvery > 0, 'milestoneEvery must be > 0');
+  assert(data.rewards.milestoneLegendTickets >= 0, 'milestoneLegendTickets must be >= 0');
+  assert(data.rewards.milestoneGem >= 0, 'milestoneGem must be >= 0');
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -343,6 +379,7 @@ export function loadGameData(): GameDataBundle {
   const dropConfig = dropConfigJson as DropConfigData;
   const afkConfig = afkConfigJson as AfkConfigData;
   const events = eventsJson as EventsData;
+  const eventTower = eventTowerJson as EventTowerConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -357,6 +394,7 @@ export function loadGameData(): GameDataBundle {
   validateDropConfig(dropConfig);
   validateAfkConfig(afkConfig);
   validateEvents(events, elementIds);
+  validateEventTower(eventTower, events, heroIds);
 
   cachedBundle = {
     elements,
@@ -372,6 +410,7 @@ export function loadGameData(): GameDataBundle {
     dropConfig,
     afkConfig,
     events,
+    eventTower,
   };
   return cachedBundle;
 }
