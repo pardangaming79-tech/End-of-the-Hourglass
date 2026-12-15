@@ -39,6 +39,17 @@ export function isGachaPoolUnlocked(
   return true;
 }
 
+export function getPoolHeroes(
+  pool: GachaPoolDef,
+  data: GameDataBundle,
+): HeroDef[] {
+  if (!pool.heroIds || pool.heroIds.length === 0) {
+    return data.heroes.heroes;
+  }
+  const allowed = new Set(pool.heroIds);
+  return data.heroes.heroes.filter((h) => allowed.has(h.id));
+}
+
 export function getPoolRates(
   pool: GachaPoolDef,
   data: GameDataBundle,
@@ -69,20 +80,31 @@ export function rollRarityFromRates(
 
 function pickHeroForPull(
   rarity: RarityId,
-  poolId: GachaPoolId,
+  pool: GachaPoolDef,
   focusElement: ElementId | undefined,
   data: GameDataBundle,
   rng: () => number,
 ): HeroDef {
-  const allHeroes = data.heroes.heroes;
-  let candidates = allHeroes.filter((h) => h.rarity === rarity);
+  const poolHeroes = getPoolHeroes(pool, data);
+  let candidates = poolHeroes.filter((h) => h.rarity === rarity);
 
-  if (poolId === 'element' && focusElement) {
+  if (candidates.length === 0) {
+    const fallbackOrder: RarityId[] = ['epic', 'rare', 'uncommon', 'common'];
+    for (const r of fallbackOrder) {
+      const alt = poolHeroes.filter((h) => h.rarity === r);
+      if (alt.length > 0) {
+        candidates = alt;
+        break;
+      }
+    }
+  }
+
+  if (pool.id === 'element' && focusElement) {
     const exactMatch = candidates.filter((h) => h.element === focusElement);
     if (exactMatch.length > 0) {
       candidates = exactMatch;
     } else if (rarity === 'common' || rarity === 'uncommon') {
-      const elementHeroes = allHeroes.filter((h) => h.element === focusElement);
+      const elementHeroes = poolHeroes.filter((h) => h.element === focusElement);
       if (elementHeroes.length > 0) {
         candidates = elementHeroes;
       }
@@ -140,6 +162,7 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
   }
 
   const rates = getPoolRates(pool, data);
+  const legendPityEnabled = pool.legendPityEnabled ?? true;
   let pullsSinceEpic = save.gachaPity?.pullsSinceEpic ?? 0;
   let pullsSinceLegend = save.gachaPity?.pullsSinceLegend ?? 0;
   let hasRarePlusInBatch = false;
@@ -149,11 +172,13 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
 
   for (let i = 0; i < count; i++) {
     pullsSinceEpic++;
-    pullsSinceLegend++;
+    if (legendPityEnabled) {
+      pullsSinceLegend++;
+    }
 
     let rarity = rollRarityFromRates(rates, rng);
 
-    if (pullsSinceLegend >= cfg.legendPityPulls) {
+    if (legendPityEnabled && pullsSinceLegend >= cfg.legendPityPulls) {
       rarity = 'legend';
     } else if (
       pullsSinceEpic >= cfg.epicPityPulls &&
@@ -176,14 +201,14 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
       hasRarePlusInBatch = true;
     }
 
-    if (rarity === 'legend') {
+    const hero = pickHeroForPull(rarity, pool, focusElement, data, rng);
+
+    if (hero.rarity === 'legend') {
       pullsSinceLegend = 0;
       pullsSinceEpic = 0;
-    } else if (rarity === 'epic') {
+    } else if (hero.rarity === 'epic') {
       pullsSinceEpic = 0;
     }
-
-    const hero = pickHeroForPull(rarity, poolId, focusElement, data, rng);
     const existing = nextHeroes.find((h) => h.heroId === hero.id);
 
     if (existing) {

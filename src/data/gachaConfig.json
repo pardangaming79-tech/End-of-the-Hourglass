@@ -16,13 +16,49 @@
       "nama": "Pool Standar",
       "requiredClearedStageId": null,
       "description": "Karakter dasar semua elemen.",
-      "rateOverrides": null
+      "legendPityEnabled": false,
+      "heroIds": [
+        "ignis_warden",
+        "ember_deadeye",
+        "sylva_support",
+        "thorn_reaper",
+        "stone_warden",
+        "quake_vanguard",
+        "volt_reaper",
+        "spark_deadeye",
+        "tide_vanguard",
+        "mist_support",
+        "halo_support",
+        "dusk_deadeye"
+      ],
+      "rateOverrides": {
+        "common": 40,
+        "uncommon": 30,
+        "rare": 20,
+        "epic": 10,
+        "legend": 0
+      }
     },
     {
       "id": "element",
       "nama": "Pool Elemen",
       "requiredClearedStageId": null,
       "description": "Fokus karakter sesuai elemen pilihan.",
+      "legendPityEnabled": true,
+      "heroIds": [
+        "ignis_warden",
+        "ember_deadeye",
+        "sylva_support",
+        "thorn_reaper",
+        "stone_warden",
+        "quake_vanguard",
+        "volt_reaper",
+        "spark_deadeye",
+        "tide_vanguard",
+        "mist_support",
+        "halo_support",
+        "dusk_deadeye"
+      ],
       "rateOverrides": null
     },
     {
@@ -30,6 +66,23 @@
       "nama": "Pool Legenda",
       "requiredClearedStageId": null,
       "description": "Peluang Legend & Epic lebih tinggi.",
+      "legendPityEnabled": true,
+      "heroIds": [
+        "ignis_warden",
+        "ember_deadeye",
+        "sylva_support",
+        "thorn_reaper",
+        "stone_warden",
+        "quake_vanguard",
+        "volt_reaper",
+        "spark_deadeye",
+        "tide_vanguard",
+        "mist_support",
+        "halo_support",
+        "dusk_deadeye",
+        "dawn_vanguard",
+        "void_reaper"
+      ],
       "rateOverrides": {
         "common": 30,
         "uncommon": 30,

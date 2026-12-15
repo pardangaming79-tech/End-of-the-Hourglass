@@ -196,6 +196,8 @@ export interface GachaPoolDef {
   requiredClearedStageId: string | null;
   description: string;
   rateOverrides: Record<RarityId, number> | null;
+  heroIds?: string[];
+  legendPityEnabled?: boolean;
 }
 
 export interface GachaConfigData {

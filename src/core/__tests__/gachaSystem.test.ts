@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../../data/loader';
 import { createDefaultSave } from '../../save/saveManager';
 import {
+  getPoolHeroes,
   getPoolRates,
   isGachaPoolUnlocked,
   performGachaPull,
@@ -11,29 +12,46 @@ import {
 const data = loadGameData();
 
 describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
-  it('uses rarity.json rates (40/30/20/8/2) for standard pool and boosted rates for legend pool', () => {
+  it('uses 40/30/20/10/0 rates for standard pool, sums to 100% for every pool, and excludes Legend from standard and element pools', () => {
+    for (const pool of data.gachaConfig.pools) {
+      const rates = getPoolRates(pool, data);
+      const sum = rates.reduce((acc, r) => acc + r.rate, 0);
+      expect(sum).toBe(100);
+    }
+
     const stdPool = data.gachaConfig.pools.find((p) => p.id === 'standard')!;
     const stdRates = getPoolRates(stdPool, data);
-    expect(stdRates.map((r) => r.rate)).toEqual([40, 30, 20, 8, 2]);
+    expect(stdRates.map((r) => r.rate)).toEqual([40, 30, 20, 10, 0]);
 
     expect(rollRarityFromRates(stdRates, () => 0.0)).toBe('common');
     expect(rollRarityFromRates(stdRates, () => 0.45)).toBe('uncommon');
     expect(rollRarityFromRates(stdRates, () => 0.75)).toBe('rare');
     expect(rollRarityFromRates(stdRates, () => 0.92)).toBe('epic');
-    expect(rollRarityFromRates(stdRates, () => 0.99)).toBe('legend');
+    expect(rollRarityFromRates(stdRates, () => 0.99)).toBe('epic');
+
+    const stdHeroes = getPoolHeroes(stdPool, data);
+    expect(stdHeroes.some((h) => h.rarity === 'legend')).toBe(false);
+    expect(stdHeroes.some((h) => h.nama === 'Aurelia' || h.nama === 'Nyx')).toBe(false);
+
+    const elPool = data.gachaConfig.pools.find((p) => p.id === 'element')!;
+    const elHeroes = getPoolHeroes(elPool, data);
+    expect(elHeroes.some((h) => h.rarity === 'legend')).toBe(false);
 
     const legPool = data.gachaConfig.pools.find((p) => p.id === 'legend')!;
     const legRates = getPoolRates(legPool, data);
-    expect(legRates.find((r) => r.rarity === 'legend')?.rate).toBeGreaterThan(2);
+    expect(legRates.find((r) => r.rarity === 'legend')?.rate).toBeGreaterThan(0);
+    const legHeroes = getPoolHeroes(legPool, data);
+    expect(legHeroes.some((h) => h.nama === 'Aurelia')).toBe(true);
+    expect(legHeroes.some((h) => h.nama === 'Nyx')).toBe(true);
   });
 
-  it('triggers Epic pity at 10 pulls and Legend pity at 80 pulls, resetting counters', () => {
+  it('never drops Legend and disables Legend pity on standard pool, while keeping Epic pity at 10 and Legend pity at 80 on legend pool', () => {
     let save = createDefaultSave(1700000000000);
     save.currencies.gem = 100000;
-    save.gachaPity = { pullsSinceEpic: 9, pullsSinceLegend: 9 };
+    save.gachaPity = { pullsSinceEpic: 9, pullsSinceLegend: 79 };
 
-    // Always roll 0.0 (Common), so 10th pull must be forced to Epic
-    const epicRes = performGachaPull({
+    // On standard pool, Epic pity triggers at 10, Legend pity does NOT trigger, and pullsSinceLegend stays unchanged
+    const stdEpicRes = performGachaPull({
       save,
       data,
       poolId: 'standard',
@@ -41,21 +59,34 @@ describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
       currency: 'gem',
       rng: () => 0.0,
     });
-    expect(epicRes.ok).toBe(true);
-    if (!epicRes.ok) return;
-    expect(epicRes.results[0].rarity).toBe('epic');
-    expect(epicRes.save.gachaPity?.pullsSinceEpic).toBe(0);
-    expect(epicRes.save.gachaPity?.pullsSinceLegend).toBe(10);
+    expect(stdEpicRes.ok).toBe(true);
+    if (!stdEpicRes.ok) return;
+    expect(stdEpicRes.results[0].rarity).toBe('epic');
+    expect(stdEpicRes.save.gachaPity?.pullsSinceEpic).toBe(0);
+    expect(stdEpicRes.save.gachaPity?.pullsSinceLegend).toBe(79);
 
-    // Set pullsSinceLegend = 79 -> next pull must be forced to Legend
+    // High roll on standard pool still cannot produce Legend
+    const stdHighRoll = performGachaPull({
+      save: stdEpicRes.save,
+      data,
+      poolId: 'standard',
+      count: 10,
+      currency: 'gem',
+      rng: () => 0.999,
+    });
+    expect(stdHighRoll.ok).toBe(true);
+    if (!stdHighRoll.ok) return;
+    expect(stdHighRoll.results.every((r) => r.rarity !== 'legend')).toBe(true);
+
+    // On legend pool, pullsSinceLegend = 79 -> next pull must be forced to Legend
     save = {
-      ...epicRes.save,
+      ...stdEpicRes.save,
       gachaPity: { pullsSinceEpic: 9, pullsSinceLegend: 79 },
     };
     const legendRes = performGachaPull({
       save,
       data,
-      poolId: 'standard',
+      poolId: 'legend',
       count: 1,
       currency: 'gem',
       rng: () => 0.0,

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import {
+  getPoolHeroes,
   getPoolRates,
   performGachaPull,
   type GachaPullResultItem,
@@ -277,6 +278,10 @@ export class GachaScene extends Phaser.Scene {
     // Pity badge on right side of banner
     const epicPity = this.saveData.gachaPity?.pullsSinceEpic ?? 0;
     const legendPity = this.saveData.gachaPity?.pullsSinceLegend ?? 0;
+    const showLegendPity = pool.legendPityEnabled ?? true;
+    const pityLines = showLegendPity
+      ? `Epic Pity: ${epicPity}/${cfg.epicPityPulls}\nLegend Pity: ${legendPity}/${cfg.legendPityPulls}`
+      : `Epic Pity: ${epicPity}/${cfg.epicPityPulls}`;
     drawRpgPanel(this, 1138, 128, 214, 58, {
       fill: 0x1d1836,
       borderColor: 0x6d5ba3,
@@ -287,11 +292,7 @@ export class GachaScene extends Phaser.Scene {
     });
     root.add(
       this.add
-        .text(
-          1138,
-          128,
-          `Epic Pity: ${epicPity}/${cfg.epicPityPulls}\nLegend Pity: ${legendPity}/${cfg.legendPityPulls}`,
-          {
+        .text(1138, 128, pityLines, {
             fontFamily: 'system-ui, sans-serif',
             fontSize: '12px',
             fontStyle: 'bold',
@@ -503,15 +504,14 @@ export class GachaScene extends Phaser.Scene {
 
     container.add([backdrop, panel, title, subtitle]);
 
+    const poolHeroes = getPoolHeroes(pool, this.gameData);
     const tiers = (['legend', 'epic', 'rare', 'uncommon', 'common'] as const);
     let rowY = GAME_HEIGHT / 2 - 144;
 
     for (const rId of tiers) {
       const rDef = rarityMap.get(rId);
       const rate = rateMap.get(rId) ?? 0;
-      const allTierHeroes = this.gameData.heroes.heroes.filter(
-        (h) => h.rarity === rId,
-      );
+      const allTierHeroes = poolHeroes.filter((h) => h.rarity === rId);
       const filteredHeroes =
         pool.id === 'element'
           ? allTierHeroes.filter((h) => h.element === this.focusElement)
