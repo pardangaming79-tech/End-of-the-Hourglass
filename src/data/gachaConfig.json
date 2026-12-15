@@ -1,5 +1,6 @@
 {
   "ticketCostPerPull": 1,
+  "legendTicketCostPerPull": 1,
   "gemCostPerPull": 300,
   "epicPityPulls": 10,
   "legendPityPulls": 80,
@@ -67,6 +68,7 @@
       "requiredClearedStageId": null,
       "description": "Peluang Legend & Epic lebih tinggi.",
       "legendPityEnabled": true,
+      "pullCurrency": "legendTicket",
       "heroIds": [
         "ignis_warden",
         "ember_deadeye",

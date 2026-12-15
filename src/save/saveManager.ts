@@ -7,6 +7,7 @@ export interface CurrenciesSave {
   expMaterial: number;
   gem: number;
   gachaTicket: number;
+  legendTicket: number;
 }
 
 export interface OwnedHeroSave {
@@ -90,6 +91,7 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
       expMaterial: 200,
       gem: 300,
       gachaTicket: 5,
+      legendTicket: 0,
     },
     heroes: [
       { heroId: 'ignis_warden', level: 1, skillLevel: 1, fragments: 0 },
@@ -154,7 +156,18 @@ export function migrateSaveData(raw: unknown): SaveData {
     return createDefaultSave(timestamp);
   }
 
-  const candidate = raw as unknown as SaveData;
+  let normalized = raw;
+  if (isPlainObject(raw.currencies) && raw.currencies.legendTicket === undefined) {
+    normalized = {
+      ...raw,
+      currencies: {
+        ...raw.currencies,
+        legendTicket: 0,
+      },
+    };
+  }
+
+  const candidate = normalized as unknown as SaveData;
   validateSaveData(candidate);
   return candidate;
 }
@@ -183,12 +196,13 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
   if (!isPlainObject(data.currencies)) {
     throw new Error('Data mata uang tidak valid.');
   }
-  const { gold, expMaterial, gem, gachaTicket } = data.currencies;
+  const { gold, expMaterial, gem, gachaTicket, legendTicket } = data.currencies;
   if (
     !isNonNegativeInt(gold) ||
     !isNonNegativeInt(expMaterial) ||
     !isNonNegativeInt(gem) ||
-    !isNonNegativeInt(gachaTicket)
+    !isNonNegativeInt(gachaTicket) ||
+    !isNonNegativeInt(legendTicket)
   ) {
     throw new Error('Nilai mata uang harus berupa angka >= 0.');
   }

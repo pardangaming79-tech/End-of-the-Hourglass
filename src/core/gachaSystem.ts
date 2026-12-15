@@ -123,7 +123,7 @@ export interface PerformGachaOptions {
   data: GameDataBundle;
   poolId: GachaPoolId;
   count: 1 | 10;
-  currency: 'ticket' | 'gem';
+  currency: 'ticket' | 'gem' | 'legendTicket';
   focusElement?: ElementId;
   rng?: () => number;
 }
@@ -149,11 +149,31 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
     return { ok: false, reason: 'Pool gacha tidak ditemukan.' };
   }
 
-  const cost =
-    currency === 'ticket'
-      ? cfg.ticketCostPerPull * count
-      : cfg.gemCostPerPull * count;
+  const isLegendTicketPool = pool.pullCurrency === 'legendTicket';
 
+  if (isLegendTicketPool && currency !== 'legendTicket') {
+    return {
+      ok: false,
+      reason: 'Pool Legenda hanya dapat ditarik menggunakan Tiket Legenda.',
+    };
+  }
+  if (!isLegendTicketPool && currency === 'legendTicket') {
+    return {
+      ok: false,
+      reason: 'Tiket Legenda hanya dapat digunakan di Pool Legenda.',
+    };
+  }
+
+  const cost =
+    currency === 'legendTicket'
+      ? cfg.legendTicketCostPerPull * count
+      : currency === 'ticket'
+        ? cfg.ticketCostPerPull * count
+        : cfg.gemCostPerPull * count;
+
+  if (currency === 'legendTicket' && save.currencies.legendTicket < cost) {
+    return { ok: false, reason: `Tiket Legenda tidak cukup (butuh ${cost}).` };
+  }
   if (currency === 'ticket' && save.currencies.gachaTicket < cost) {
     return { ok: false, reason: `Ticket tidak cukup (butuh ${cost}).` };
   }
@@ -244,6 +264,10 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
         currency === 'ticket'
           ? save.currencies.gachaTicket - cost
           : save.currencies.gachaTicket,
+      legendTicket:
+        currency === 'legendTicket'
+          ? save.currencies.legendTicket - cost
+          : save.currencies.legendTicket,
       gem:
         currency === 'gem' ? save.currencies.gem - cost : save.currencies.gem,
     },

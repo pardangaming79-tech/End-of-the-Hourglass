@@ -185,6 +185,10 @@ function validatePowerConfig(data: PowerConfigData): void {
 
 function validateGachaConfig(data: GachaConfigData, rarityIds: Set<RarityId>): void {
   assert(data.ticketCostPerPull > 0, 'gachaConfig.ticketCostPerPull must be > 0');
+  assert(
+    data.legendTicketCostPerPull > 0,
+    'gachaConfig.legendTicketCostPerPull must be > 0',
+  );
   assert(data.gemCostPerPull > 0, 'gachaConfig.gemCostPerPull must be > 0');
   assert(data.epicPityPulls === 10, 'gachaConfig.epicPityPulls must be 10');
   assert(data.legendPityPulls === 80, 'gachaConfig.legendPityPulls must be 80');

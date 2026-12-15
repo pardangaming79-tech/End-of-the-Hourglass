@@ -19,6 +19,7 @@ describe('Save System — Export/Import & Checksum Validation', () => {
         expMaterial: 3400,
         gem: 980,
         gachaTicket: 14,
+        legendTicket: 3,
       },
       heroes: [
         { heroId: 'ignis_warden', level: 15, skillLevel: 3, fragments: 10 },
@@ -84,5 +85,36 @@ describe('Save System — Export/Import & Checksum Validation', () => {
     expect(migrated.currencies.gold).toBeGreaterThan(0);
     expect(migrated.heroes.length).toBe(5);
     expect(migrated.formation.length).toBe(5);
+  });
+
+  it('migrates old v2 save and old Save Code without legendTicket to legendTicket = 0', () => {
+    const legacyV2 = {
+      ...createDefaultSave(1700000000000),
+      currencies: {
+        gold: 500,
+        expMaterial: 200,
+        gem: 300,
+        gachaTicket: 5,
+      },
+    };
+
+    const migrated = migrateSaveData(legacyV2);
+    expect(migrated.currencies.legendTicket).toBe(0);
+
+    // Also test importing an old Save Code whose payload lacks legendTicket
+    const json = JSON.stringify(legacyV2);
+    const encoded = btoa(json);
+    // Compute checksum via exportSaveCode format helper by importing a constructed code
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < encoded.length; i++) {
+      hash ^= encoded.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    const checksum = (hash >>> 0).toString(16).padStart(8, '0');
+    const legacyCode = `EOTH1.${encoded}.${checksum}`;
+
+    const imported = importSaveCode(legacyCode);
+    expect(imported.currencies.legendTicket).toBe(0);
+    expect(imported.currencies.gachaTicket).toBe(5);
   });
 });

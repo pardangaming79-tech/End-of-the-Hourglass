@@ -35,12 +35,44 @@ export class GachaScene extends Phaser.Scene {
     this.saveData = loadSave();
     this.gameData = loadGameData();
     this.lastResults = [];
+    this.ensureLegendTicketTexture();
 
     this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0b0f1d)
       .setOrigin(0.5);
 
     this.rebuildUI();
+  }
+
+  private ensureLegendTicketTexture(): void {
+    if (this.textures.exists('legend-ticket-icon')) {
+      return;
+    }
+    const g = this.add.graphics();
+    // Purple ticket body with gold border
+    g.fillStyle(0x6d28d9, 1);
+    g.fillRoundedRect(2, 6, 28, 20, 4);
+    g.fillStyle(0x4c1d95, 1);
+    g.fillRoundedRect(2, 16, 28, 10, { tl: 0, tr: 0, bl: 4, br: 4 });
+    g.lineStyle(2, 0xffd166, 1);
+    g.strokeRoundedRect(2, 6, 28, 20, 4);
+    // Side notches
+    g.fillStyle(0x151b2c, 1);
+    g.fillCircle(2, 16, 3);
+    g.fillCircle(30, 16, 3);
+    // Gold diamond/star emblem at center
+    g.fillStyle(0xfde047, 1);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(16, 10),
+        new Phaser.Geom.Point(21, 16),
+        new Phaser.Geom.Point(16, 22),
+        new Phaser.Geom.Point(11, 16),
+      ],
+      true,
+    );
+    g.generateTexture('legend-ticket-icon', 32, 32);
+    g.destroy();
   }
 
   private rebuildUI(): void {
@@ -83,7 +115,26 @@ export class GachaScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
     root.add(title);
 
-    // Top-right Ticket & Gem currency pills
+    if (import.meta.env.DEV) {
+      createRpgButton(this, 360, 32, 168, 30, 'DEV +10 Tiket Legenda', {
+        variant: 'neutral',
+        fontSize: '11px',
+        radius: 8,
+        container: root,
+        onClick: () => {
+          this.saveData = saveProgress({
+            ...this.saveData,
+            currencies: {
+              ...this.saveData.currencies,
+              legendTicket: this.saveData.currencies.legendTicket + 10,
+            },
+          });
+          this.rebuildUI();
+        },
+      });
+    }
+
+    // Top-right Legend Ticket, Ticket & Gem currency pills
     const pills: {
       x: number;
       iconKey: string;
@@ -92,6 +143,14 @@ export class GachaScene extends Phaser.Scene {
       color: string;
       borderColor: number;
     }[] = [
+      {
+        x: 770,
+        iconKey: 'legend-ticket-icon',
+        label: 'Tiket Legenda',
+        value: this.saveData.currencies.legendTicket,
+        color: '#e9d5ff',
+        borderColor: 0x7c3aed,
+      },
       {
         x: 960,
         iconKey: 'ticket-icon',
@@ -186,7 +245,10 @@ export class GachaScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5);
 
-      const subText = `Tickets: ${this.saveData.currencies.gachaTicket}`;
+      const subText =
+        pool.pullCurrency === 'legendTicket'
+          ? `Tiket Legenda: ${this.saveData.currencies.legendTicket}`
+          : `Tickets: ${this.saveData.currencies.gachaTicket}`;
 
       const subTxt = this.add
         .text(sideX - 92, y + 16, subText, {
@@ -379,9 +441,72 @@ export class GachaScene extends Phaser.Scene {
       onClick: () => this.openDropListModal(),
     });
 
-    // Two Summon buttons at bottom-center: Gem by default, automatically Ticket when player has enough tickets
-    this.renderAutoSummonButton(root, cx - 146, 616, 1, 'primary');
-    this.renderAutoSummonButton(root, cx + 146, 616, 10, 'gold');
+    if (pool.pullCurrency === 'legendTicket') {
+      this.renderLegendTicketSummonButton(root, cx - 146, 616, 1, 'primary');
+      this.renderLegendTicketSummonButton(root, cx + 146, 616, 10, 'gold');
+
+      if (this.saveData.currencies.legendTicket < cfg.legendTicketCostPerPull * 10) {
+        root.add(
+          this.add
+            .text(cx, 662, 'Butuh Tiket Legenda. Dapatkan dari Event.', {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '13px',
+              fontStyle: 'bold',
+              color: '#fca5a5',
+            })
+            .setOrigin(0.5),
+        );
+      }
+    } else {
+      // Two Summon buttons at bottom-center: Gem by default, automatically Ticket when player has enough tickets
+      this.renderAutoSummonButton(root, cx - 146, 616, 1, 'primary');
+      this.renderAutoSummonButton(root, cx + 146, 616, 10, 'gold');
+    }
+  }
+
+  private renderLegendTicketSummonButton(
+    root: Phaser.GameObjects.Container,
+    x: number,
+    y: number,
+    count: 1 | 10,
+    variant: 'primary' | 'gold',
+  ): void {
+    const cfg = this.gameData.gachaConfig;
+    const cost = cfg.legendTicketCostPerPull * count;
+    const hasEnough = this.saveData.currencies.legendTicket >= cost;
+    const timeLabel = count === 1 ? '1 Time' : '10 Times';
+
+    createRpgButton(this, x, y, 256, 56, '', {
+      variant,
+      radius: 10,
+      disabled: !hasEnough,
+      container: root,
+      onClick: () => this.executePull(count, 'legendTicket'),
+    });
+
+    if (this.textures.exists('legend-ticket-icon')) {
+      const icon = this.add.image(x - 74, y, 'legend-ticket-icon').setDisplaySize(30, 30);
+      if (!hasEnough) {
+        icon.setAlpha(0.45);
+      }
+      root.add(icon);
+    }
+
+    root.add(
+      this.add
+        .text(
+          x - 48,
+          y,
+          `${cost.toLocaleString('en-US')}   ${timeLabel}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '17px',
+            fontStyle: 'bold',
+            color: hasEnough ? '#ffffff' : '#64748b',
+          },
+        )
+        .setOrigin(0, 0.5),
+    );
   }
 
   private renderAutoSummonButton(
@@ -429,7 +554,7 @@ export class GachaScene extends Phaser.Scene {
     );
   }
 
-  private executePull(count: 1 | 10, currency: 'ticket' | 'gem'): void {
+  private executePull(count: 1 | 10, currency: 'ticket' | 'gem' | 'legendTicket'): void {
     const res = performGachaPull({
       save: this.saveData,
       data: this.gameData,

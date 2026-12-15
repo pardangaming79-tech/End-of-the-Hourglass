@@ -198,10 +198,12 @@ export interface GachaPoolDef {
   rateOverrides: Record<RarityId, number> | null;
   heroIds?: string[];
   legendPityEnabled?: boolean;
+  pullCurrency?: 'standard' | 'legendTicket';
 }
 
 export interface GachaConfigData {
   ticketCostPerPull: number;
+  legendTicketCostPerPull: number;
   gemCostPerPull: number;
   epicPityPulls: number;
   legendPityPulls: number;
