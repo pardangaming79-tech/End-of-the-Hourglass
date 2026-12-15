@@ -1,6 +1,14 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import {
+  claimAllEventMissions,
+  claimEventMission,
+  formatTimeUntilDailyReset,
+  getEventMissionStatuses,
+  getNormalizedEventMissionsState,
+  hasClaimableEventMissions,
+} from '../core/eventMissions';
+import {
   formatEventCountdown,
   getEventNow,
   getEventStatus,
@@ -554,11 +562,15 @@ export class EventScene extends Phaser.Scene {
       ev.id === this.gameData.eventShop.eventId
         ? getEventShopState(ev, this.gameData.eventShop, now)
         : ({ open: false, reason: 'closed', graceDaysRemaining: 0 } as const);
+    const hasMissionDot =
+      ev.id === this.gameData.eventMissions.eventId &&
+      hasClaimableEventMissions(this.saveData, ev.id, this.gameData, now);
 
     ev.tabs.forEach((tabId, idx) => {
       const tx = tabStartX + idx * (tabW + tabGap);
       const isTabDisabled =
-        status === 'ended' && !(tabId === 'toko' && shopState.open);
+        status === 'ended' &&
+        !((tabId === 'toko' || tabId === 'misi') && shopState.open);
       const isSelected = !isTabDisabled && this.selectedTab === tabId;
       createRpgButton(this, tx, tabY, tabW, 38, TAB_LABELS[tabId], {
         variant: isSelected ? 'gold' : 'neutral',
@@ -572,6 +584,13 @@ export class EventScene extends Phaser.Scene {
           this.rebuildUI();
         },
       });
+      if (tabId === 'misi' && hasMissionDot && !isTabDisabled) {
+        root.add(
+          this.add
+            .circle(tx + tabW / 2 - 10, tabY - 12, 6, 0xdc2626)
+            .setStrokeStyle(1.5, 0xfef2f2, 0.9),
+        );
+      }
     });
 
     // Tab content container
@@ -583,6 +602,28 @@ export class EventScene extends Phaser.Scene {
       shadow: false,
       container: root,
     });
+
+    if (this.selectedTab === 'misi' && ev.id === this.gameData.eventMissions.eventId) {
+      if (!shopState.open) {
+        const msg =
+          shopState.reason === 'upcoming'
+            ? `${formatEventCountdown(ev, now)} — Misi belum dibuka.`
+            : 'Event telah selesai. Misi tidak lagi tersedia.';
+        root.add(
+          this.add
+            .text(cx, 494, msg, {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '18px',
+              fontStyle: 'bold',
+              color: '#94a3b8',
+            })
+            .setOrigin(0.5),
+        );
+        return;
+      }
+      this.renderMissionTab(root, ev, cx, now);
+      return;
+    }
 
     if (this.selectedTab === 'toko' && ev.id === this.gameData.eventShop.eventId) {
       if (!shopState.open) {
@@ -1271,6 +1312,248 @@ export class EventScene extends Phaser.Scene {
           `Berhasil menukar ${item.nama} x${item.amount.toLocaleString('en-US')}!`,
         );
       },
+    });
+  }
+
+  private renderMissionTab(
+    root: Phaser.GameObjects.Container,
+    ev: GameEventDef,
+    cx: number,
+    nowMs: number,
+  ): void {
+    const statuses = getEventMissionStatuses(
+      this.saveData,
+      ev.id,
+      this.gameData,
+      nowMs,
+    );
+    const dailyItems = statuses.filter((s) => s.group === 'daily');
+    const eventItems = statuses.filter((s) => s.group === 'eventWide');
+    const anyClaimable = statuses.some((s) => s.claimable);
+
+    // Top controls: Claim All + DEV complete all
+    createRpgButton(this, cx + 368, 330, 144, 28, 'Klaim Semua', {
+      variant: anyClaimable ? 'gold' : 'neutral',
+      disabled: !anyClaimable,
+      fontSize: '12px',
+      radius: 6,
+      container: root,
+      onClick: () => {
+        const res = claimAllEventMissions(this.saveData, ev.id, this.gameData);
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        this.rebuildUI();
+        this.showToast(`${res.claimedCount} misi berhasil diklaim!`);
+      },
+    });
+
+    if (import.meta.env.DEV) {
+      createRpgButton(
+        this,
+        cx + 190,
+        330,
+        192,
+        28,
+        'DEV selesaikan semua misi',
+        {
+          variant: 'neutral',
+          fontSize: '10px',
+          radius: 6,
+          container: root,
+          onClick: () => {
+            const state = getNormalizedEventMissionsState(
+              this.saveData,
+              ev.id,
+              getEventNow(),
+            );
+            const nextDaily = { ...state.daily };
+            for (const m of this.gameData.eventMissions.daily) {
+              const prev = nextDaily[m.id] ?? { progress: 0, claimed: false };
+              nextDaily[m.id] = { ...prev, progress: m.target };
+            }
+            const nextEventWide = { ...state.eventWide };
+            for (const m of this.gameData.eventMissions.eventWide) {
+              const prev = nextEventWide[m.id] ?? { progress: 0, claimed: false };
+              nextEventWide[m.id] = { ...prev, progress: m.target };
+            }
+            this.saveData = saveProgress({
+              ...this.saveData,
+              eventMissions: {
+                ...(this.saveData.eventMissions ?? {}),
+                [ev.id]: {
+                  lastDailyResetDate: state.lastDailyResetDate,
+                  daily: nextDaily,
+                  eventWide: nextEventWide,
+                },
+              },
+            });
+            this.rebuildUI();
+          },
+        },
+      );
+    }
+
+    // Left column: Harian
+    const leftX = cx - 224;
+    root.add(
+      this.add
+        .text(leftX - 208, 330, 'Harian', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+        })
+        .setOrigin(0, 0.5),
+    );
+    root.add(
+      this.add
+        .text(leftX + 80, 330, formatTimeUntilDailyReset(nowMs), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          color: '#7dd3fc',
+        })
+        .setOrigin(1, 0.5),
+    );
+
+    const drawMissionRow = (
+      item: (typeof statuses)[number],
+      rx: number,
+      ry: number,
+      rw: number,
+      rh: number,
+    ): void => {
+      const highlight = item.claimable;
+      drawRpgPanel(this, rx, ry, rw, rh, {
+        fill: item.claimed ? 0x111521 : highlight ? 0x222038 : 0x131b2e,
+        borderColor: highlight ? 0xffd166 : item.claimed ? 0x2b3347 : 0x3b486b,
+        borderWidth: highlight ? 1.5 : 1,
+        radius: 8,
+        shadow: false,
+        container: root,
+      });
+
+      root.add(
+        this.add
+          .text(rx - rw / 2 + 10, ry - 11, item.mission.nama, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: item.claimed ? '#64748b' : '#f8fafc',
+          })
+          .setOrigin(0, 0.5),
+      );
+
+      // Progress bar
+      const barW = 110;
+      const barH = 8;
+      const barX = rx - rw / 2 + 10 + barW / 2;
+      const barY = ry + 11;
+      const ratio = Math.min(1, item.progress / item.mission.target);
+      const barGfx = this.add.graphics();
+      barGfx.fillStyle(0x0b0f1d, 1);
+      barGfx.fillRoundedRect(barX - barW / 2, barY - barH / 2, barW, barH, 4);
+      if (ratio > 0) {
+        barGfx.fillStyle(item.claimed ? 0x475569 : highlight ? 0xffd166 : 0x38bdf8, 1);
+        barGfx.fillRoundedRect(
+          barX - barW / 2,
+          barY - barH / 2,
+          Math.max(4, barW * ratio),
+          barH,
+          4,
+        );
+      }
+      root.add(barGfx);
+
+      root.add(
+        this.add
+          .text(
+            rx - rw / 2 + 126,
+            ry + 11,
+            `${item.progress}/${item.mission.target}`,
+            {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '11px',
+              fontStyle: 'bold',
+              color: '#cbd5e1',
+            },
+          )
+          .setOrigin(0, 0.5),
+      );
+
+      // Reward summary
+      const rewParts: string[] = [];
+      const r = item.mission.rewards;
+      if (r.tokens) rewParts.push(`${r.tokens}T`);
+      if (r.gem) rewParts.push(`${r.gem}G`);
+      if (r.gachaTicket) rewParts.push(`${r.gachaTicket}Tix`);
+      if (r.legendTicket) rewParts.push(`${r.legendTicket}TL`);
+
+      root.add(
+        this.add
+          .text(rx + rw / 2 - 88, ry, rewParts.join(' + '), {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: item.claimed ? '#64748b' : '#fde68a',
+          })
+          .setOrigin(1, 0.5),
+      );
+
+      createRpgButton(
+        this,
+        rx + rw / 2 - 42,
+        ry,
+        72,
+        28,
+        item.claimed ? 'Diklaim' : 'Klaim',
+        {
+          variant: item.claimable ? 'gold' : 'neutral',
+          disabled: !item.claimable,
+          fontSize: '11px',
+          radius: 6,
+          container: root,
+          onClick: () => {
+            if (!item.claimable) return;
+            const res = claimEventMission(
+              this.saveData,
+              ev.id,
+              item.mission.id,
+              this.gameData,
+            );
+            if (!res.ok) {
+              this.showToast(res.reason);
+              return;
+            }
+            this.saveData = saveProgress(res.save);
+            this.rebuildUI();
+            this.showToast(`Hadiah misi "${item.mission.nama}" diklaim!`);
+          },
+        },
+      );
+    };
+
+    dailyItems.forEach((item, idx) => {
+      drawMissionRow(item, leftX, 376 + idx * 66, 424, 56);
+    });
+
+    // Right column: Sepanjang Event
+    const rightX = cx + 224;
+    root.add(
+      this.add
+        .text(rightX - 208, 330, 'Sepanjang Event', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+        })
+        .setOrigin(0, 0.5),
+    );
+
+    eventItems.forEach((item, idx) => {
+      drawMissionRow(item, rightX, 372 + idx * 51, 424, 44);
     });
   }
 

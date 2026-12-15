@@ -4,6 +4,7 @@ import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
 import eventsJson from './events.json';
+import eventMissionsJson from './eventMissions.json';
 import eventShopJson from './eventShop.json';
 import eventTowerJson from './eventTower.json';
 import gachaConfigJson from './gachaConfig.json';
@@ -20,6 +21,8 @@ import type {
   DropConfigData,
   ElementId,
   ElementsData,
+  EventMissionActionType,
+  EventMissionsConfigData,
   EventShopConfigData,
   EventTabId,
   EventTowerConfigData,
@@ -391,6 +394,39 @@ function validateEventShop(
   }
 }
 
+const VALID_MISSION_ACTIONS = new Set<EventMissionActionType>([
+  'towerWin',
+  'campaignWin',
+  'summon',
+  'heroUpgrade',
+]);
+
+function validateEventMissions(
+  data: EventMissionsConfigData,
+  eventsData: EventsData,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventMissions.eventId "${data.eventId}" not found in events.json`,
+  );
+  const all = [...data.daily, ...data.eventWide];
+  assert(all.length > 0, 'eventMissions must not be empty');
+  const seenIds = new Set<string>();
+  for (const m of all) {
+    assert(typeof m.id === 'string' && m.id.length > 0, 'Mission id required');
+    assert(!seenIds.has(m.id), `Duplicate eventMission id "${m.id}"`);
+    seenIds.add(m.id);
+    assert(VALID_MISSION_ACTIONS.has(m.actionType), `Invalid actionType "${m.actionType}"`);
+    assert(m.target > 0, `Mission "${m.id}" target must be > 0`);
+    const totalReward =
+      (m.rewards.tokens ?? 0) +
+      (m.rewards.gem ?? 0) +
+      (m.rewards.gachaTicket ?? 0) +
+      (m.rewards.legendTicket ?? 0);
+    assert(totalReward > 0, `Mission "${m.id}" must have at least one positive reward`);
+  }
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -417,6 +453,7 @@ export function loadGameData(): GameDataBundle {
   const events = eventsJson as EventsData;
   const eventTower = eventTowerJson as EventTowerConfigData;
   const eventShop = eventShopJson as EventShopConfigData;
+  const eventMissions = eventMissionsJson as EventMissionsConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -433,6 +470,7 @@ export function loadGameData(): GameDataBundle {
   validateEvents(events, elementIds);
   validateEventTower(eventTower, events, heroIds);
   validateEventShop(eventShop, events, heroIds);
+  validateEventMissions(eventMissions, events);
 
   cachedBundle = {
     elements,
@@ -450,6 +488,7 @@ export function loadGameData(): GameDataBundle {
     events,
     eventTower,
     eventShop,
+    eventMissions,
   };
   return cachedBundle;
 }

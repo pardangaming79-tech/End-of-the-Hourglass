@@ -1,5 +1,6 @@
 import type { GameDataBundle, HeroBaseStats } from '../data/types';
 import type { OwnedHeroSave, SaveData } from '../save/saveManager';
+import { recordEventAction } from './eventMissions';
 import { trackQuestProgress } from './questSystem';
 
 export interface UpgradeCost {
@@ -142,7 +143,12 @@ export function upgradeHeroLevel(
 
   return {
     ok: true,
-    save: trackQuestProgress(nextSave, 'hero_upgrade', 1),
+    save: recordEventAction(
+      trackQuestProgress(nextSave, 'hero_upgrade', 1),
+      'heroUpgrade',
+      1,
+      data,
+    ),
     newLevel: owned.level + 1,
     cost,
   };
@@ -227,7 +233,12 @@ export function upgradeHeroMaxLevel(
 
   return {
     ok: true,
-    save: trackQuestProgress(nextSave, 'hero_upgrade', plan.levelsGained),
+    save: recordEventAction(
+      trackQuestProgress(nextSave, 'hero_upgrade', plan.levelsGained),
+      'heroUpgrade',
+      plan.levelsGained,
+      data,
+    ),
     newLevel: plan.targetLevel,
     cost: { gold: plan.totalGold, expMaterial: 0 },
   };

@@ -13,6 +13,7 @@ import type {
   OwnedHeroSave,
   SaveData,
 } from '../save/saveManager';
+import { recordEventAction } from './eventMissions';
 import { trackQuestProgress } from './questSystem';
 
 export interface GachaBonusRewardInfo {
@@ -309,19 +310,27 @@ function performLegendPoolPull(
     }
   }
 
+  const legendSave: SaveData = {
+    ...save,
+    currencies: nextCurrencies,
+    heroes: nextHeroes,
+    gears: nextGears,
+    gachaPity: {
+      pullsSinceEpic: save.gachaPity?.pullsSinceEpic ?? 0,
+      pullsSinceLegend: save.gachaPity?.pullsSinceLegend ?? 0,
+      legendPoolPullsSinceLegend,
+    },
+  };
+
   return {
     ok: true,
-    save: {
-      ...save,
-      currencies: nextCurrencies,
-      heroes: nextHeroes,
-      gears: nextGears,
-      gachaPity: {
-        pullsSinceEpic: save.gachaPity?.pullsSinceEpic ?? 0,
-        pullsSinceLegend: save.gachaPity?.pullsSinceLegend ?? 0,
-        legendPoolPullsSinceLegend,
-      },
-    },
+    save: recordEventAction(
+      trackQuestProgress(legendSave, 'gacha_pull', count),
+      'summon',
+      count,
+      data,
+      { poolId: pool.id },
+    ),
     results,
   };
 }
@@ -484,7 +493,13 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
 
   return {
     ok: true,
-    save: trackQuestProgress(nextSave, 'gacha_pull', count),
+    save: recordEventAction(
+      trackQuestProgress(nextSave, 'gacha_pull', count),
+      'summon',
+      count,
+      data,
+      { poolId: pool.id },
+    ),
     results,
   };
 }

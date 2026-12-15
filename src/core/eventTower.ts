@@ -1,4 +1,5 @@
 import type { BattleUnitInput } from './battleEngine';
+import { recordEventAction } from './eventMissions';
 import { getEventNow, getEventStatus } from './eventSystem';
 import type {
   ElementId,
@@ -334,9 +335,18 @@ export function applyTowerVictoryRewards(
     },
   };
 
+  const trackedSave = recordEventAction(
+    nextSave,
+    'towerWin',
+    1,
+    data,
+    undefined,
+    nowMs,
+  );
+
   return {
     ok: true,
-    save: nextSave,
+    save: trackedSave,
     floor,
     isFirstClear,
     tokensEarned,

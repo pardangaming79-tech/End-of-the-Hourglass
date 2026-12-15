@@ -363,6 +363,34 @@ export interface EventShopConfigData {
   items: EventShopItemDef[];
 }
 
+export type EventMissionActionType =
+  | 'towerWin'
+  | 'campaignWin'
+  | 'summon'
+  | 'heroUpgrade';
+
+export interface EventMissionRewardDef {
+  tokens?: number;
+  gem?: number;
+  gachaTicket?: number;
+  legendTicket?: number;
+}
+
+export interface EventMissionDef {
+  id: string;
+  nama: string;
+  actionType: EventMissionActionType;
+  poolFilter?: GachaPoolId;
+  target: number;
+  rewards: EventMissionRewardDef;
+}
+
+export interface EventMissionsConfigData {
+  eventId: string;
+  daily: EventMissionDef[];
+  eventWide: EventMissionDef[];
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -379,4 +407,5 @@ export interface GameDataBundle {
   events: EventsData;
   eventTower: EventTowerConfigData;
   eventShop: EventShopConfigData;
+  eventMissions: EventMissionsConfigData;
 }

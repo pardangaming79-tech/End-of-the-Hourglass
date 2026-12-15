@@ -2,6 +2,7 @@ import type { DropGearDef, GameDataBundle, StageDef } from '../data/types';
 import type { SaveData } from '../save/saveManager';
 import type { BattleUnitInput } from './battleEngine';
 import { heroToBattleUnit } from './battleFactory';
+import { recordEventAction } from './eventMissions';
 import { addPlayerExp, type PlayerExpResult } from './powerCalculator';
 import { trackQuestProgress } from './questSystem';
 
@@ -165,7 +166,12 @@ export function applyStageVictoryRewards(
   };
 
   const expResult = addPlayerExp(baseSave, expEarned);
-  const trackedSave = trackQuestProgress(expResult.save, 'battle_win', 1);
+  const trackedSave = recordEventAction(
+    trackQuestProgress(expResult.save, 'battle_win', 1),
+    'campaignWin',
+    1,
+    data,
+  );
   const nextStage = getNextStage(stage.id, data);
   return {
     save: trackedSave,

@@ -6,6 +6,7 @@ import {
   hasUnclaimedAfkRewards,
 } from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { hasClaimableEventMissions } from '../core/eventMissions';
 import { hasUnseenActiveEvents } from '../core/eventSystem';
 import {
   calculateHeroPower,
@@ -329,10 +330,13 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private renderLeftSideButtons(): void {
-    const showEventDot = hasUnseenActiveEvents(
-      this.gameData.events.events,
-      this.saveData,
-    );
+    const showEventDot =
+      hasUnseenActiveEvents(this.gameData.events.events, this.saveData) ||
+      hasClaimableEventMissions(
+        this.saveData,
+        this.gameData.eventMissions.eventId,
+        this.gameData,
+      );
     this.createSideButton(76, 178, 'Event', 'side-event', showEventDot, () => {
       this.scene.start(SceneKey.Event);
     });

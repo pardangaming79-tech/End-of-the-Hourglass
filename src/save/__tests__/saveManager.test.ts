@@ -110,6 +110,7 @@ describe('Save System — Export/Import & Checksum Validation', () => {
     expect(migrated.eventTokens).toEqual({});
     expect(migrated.eventTowers).toEqual({});
     expect(migrated.eventShopPurchases).toEqual({});
+    expect(migrated.eventMissions).toEqual({});
 
     // Also test importing an old Save Code whose payload lacks legendTicket
     const json = JSON.stringify(legacyV2);

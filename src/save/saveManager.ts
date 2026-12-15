@@ -65,6 +65,17 @@ export interface AfkChestSave {
   quickBattleCount: number;
 }
 
+export interface EventMissionEntrySave {
+  progress: number;
+  claimed: boolean;
+}
+
+export interface EventMissionsSave {
+  lastDailyResetDate: string;
+  daily: Record<string, EventMissionEntrySave>;
+  eventWide: Record<string, EventMissionEntrySave>;
+}
+
 export interface EventTowerProgressSave {
   highestClearedFloor: number;
   claimedMilestones: number[];
@@ -119,6 +130,7 @@ export interface SaveData {
   eventTokens?: Record<string, number>;
   eventTowers?: Record<string, EventTowerProgressSave>;
   eventShopPurchases?: Record<string, Record<string, number>>;
+  eventMissions?: Record<string, EventMissionsSave>;
   quests?: QuestStateSave;
   lastOnlineAt: number;
   updatedAt: number;
@@ -163,6 +175,7 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
     eventTokens: {},
     eventTowers: {},
     eventShopPurchases: {},
+    eventMissions: {},
     lastOnlineAt: now,
     updatedAt: now,
   };
@@ -256,6 +269,12 @@ export function migrateSaveData(raw: unknown): SaveData {
     normalized = {
       ...normalized,
       eventShopPurchases: {},
+    };
+  }
+  if (normalized.eventMissions === undefined) {
+    normalized = {
+      ...normalized,
+      eventMissions: {},
     };
   }
 
@@ -401,6 +420,21 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
         if (!isNonNegativeInt(count)) {
           throw new Error('Jumlah pembelian toko event harus >= 0.');
         }
+      }
+    }
+  }
+  if (data.eventMissions !== undefined) {
+    if (!isPlainObject(data.eventMissions)) {
+      throw new Error('eventMissions tidak valid.');
+    }
+    for (const evMission of Object.values(data.eventMissions)) {
+      if (
+        !isPlainObject(evMission) ||
+        typeof evMission.lastDailyResetDate !== 'string' ||
+        !isPlainObject(evMission.daily) ||
+        !isPlainObject(evMission.eventWide)
+      ) {
+        throw new Error('Entri eventMissions tidak valid.');
       }
     }
   }
