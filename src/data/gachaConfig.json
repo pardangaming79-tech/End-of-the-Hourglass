@@ -21,14 +21,14 @@
     {
       "id": "element",
       "nama": "Pool Elemen",
-      "requiredClearedStageId": "1-10",
+      "requiredClearedStageId": null,
       "description": "Fokus karakter sesuai elemen pilihan.",
       "rateOverrides": null
     },
     {
       "id": "legend",
       "nama": "Pool Legenda",
-      "requiredClearedStageId": "3-10",
+      "requiredClearedStageId": null,
       "description": "Peluang Legend & Epic lebih tinggi.",
       "rateOverrides": {
         "common": 30,

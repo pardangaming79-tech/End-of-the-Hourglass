@@ -33,13 +33,10 @@ function isRareOrHigher(rarity: RarityId): boolean {
 }
 
 export function isGachaPoolUnlocked(
-  pool: GachaPoolDef,
-  save: SaveData,
+  _pool: GachaPoolDef,
+  _save: SaveData,
 ): boolean {
-  if (!pool.requiredClearedStageId) {
-    return true;
-  }
-  return save.stageProgress.clearedStageIds.includes(pool.requiredClearedStageId);
+  return true;
 }
 
 export function getPoolRates(
@@ -128,13 +125,6 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
   const pool = cfg.pools.find((p) => p.id === poolId);
   if (!pool) {
     return { ok: false, reason: 'Pool gacha tidak ditemukan.' };
-  }
-
-  if (!isGachaPoolUnlocked(pool, save)) {
-    return {
-      ok: false,
-      reason: `Pool terkunci. Selesaikan stage ${pool.requiredClearedStageId} terlebih dahulu.`,
-    };
   }
 
   const cost =

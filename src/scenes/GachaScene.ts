@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import {
   getPoolRates,
-  isGachaPoolUnlocked,
   performGachaPull,
   type GachaPullResultItem,
 } from '../core/gachaSystem';
@@ -165,13 +164,12 @@ export class GachaScene extends Phaser.Scene {
 
     pools.forEach((pool, idx) => {
       const y = startY + idx * (tabH + gap);
-      const unlocked = isGachaPoolUnlocked(pool, this.saveData);
       const active = pool.id === this.selectedPoolId;
 
       const card = drawRpgPanel(this, sideX, y, sideW - 20, tabH, {
-        fill: active ? 0x9a5b1a : unlocked ? 0x18233c : 0x121826,
+        fill: active ? 0x9a5b1a : 0x18233c,
         shadeColor: active ? 0x5c340b : 0x0c111d,
-        borderColor: active ? 0xffd166 : unlocked ? 0x3b4d75 : 0x263047,
+        borderColor: active ? 0xffd166 : 0x3b4d75,
         borderWidth: active ? 2 : 1.5,
         radius: 12,
         corners: active,
@@ -183,19 +181,17 @@ export class GachaScene extends Phaser.Scene {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '16px',
           fontStyle: 'bold',
-          color: active ? '#fffbeb' : unlocked ? '#e2e8f0' : '#64748b',
+          color: active ? '#fffbeb' : '#e2e8f0',
         })
         .setOrigin(0, 0.5);
 
-      const subText = unlocked
-        ? `Tickets: ${this.saveData.currencies.gachaTicket}`
-        : `Locked • Clear ${pool.requiredClearedStageId}`;
+      const subText = `Tickets: ${this.saveData.currencies.gachaTicket}`;
 
       const subTxt = this.add
         .text(sideX - 92, y + 16, subText, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
-          color: active ? '#fde68a' : unlocked ? '#94a3b8' : '#475569',
+          color: active ? '#fde68a' : '#94a3b8',
         })
         .setOrigin(0, 0.5);
 
@@ -204,12 +200,6 @@ export class GachaScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
 
       hit.on('pointerdown', () => {
-        if (!unlocked) {
-          this.showToast(
-            `Clear stage ${pool.requiredClearedStageId} to unlock ${pool.nama}.`,
-          );
-          return;
-        }
         this.selectedPoolId = pool.id;
         this.rebuildUI();
       });

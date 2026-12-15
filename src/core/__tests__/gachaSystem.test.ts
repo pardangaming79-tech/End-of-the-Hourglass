@@ -91,21 +91,36 @@ describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
     expect(res.results.some((r) => r.isDuplicate && r.fragmentsAdded > 0)).toBe(true);
   });
 
-  it('unlocks Element pool after 1-10 and Legend pool after 3-10', () => {
+  it('unlocks Standard, Element, and Legend pools from the start without stage requirements', () => {
     const save = createDefaultSave(1700000000000);
+    save.currencies.gachaTicket = 2;
     const stdPool = data.gachaConfig.pools.find((p) => p.id === 'standard')!;
     const elPool = data.gachaConfig.pools.find((p) => p.id === 'element')!;
     const legPool = data.gachaConfig.pools.find((p) => p.id === 'legend')!;
 
     expect(isGachaPoolUnlocked(stdPool, save)).toBe(true);
-    expect(isGachaPoolUnlocked(elPool, save)).toBe(false);
-    expect(isGachaPoolUnlocked(legPool, save)).toBe(false);
-
-    save.stageProgress.clearedStageIds.push('1-10');
     expect(isGachaPoolUnlocked(elPool, save)).toBe(true);
-    expect(isGachaPoolUnlocked(legPool, save)).toBe(false);
-
-    save.stageProgress.clearedStageIds.push('3-10');
     expect(isGachaPoolUnlocked(legPool, save)).toBe(true);
+
+    const elPull = performGachaPull({
+      save,
+      data,
+      poolId: 'element',
+      count: 1,
+      currency: 'ticket',
+      focusElement: 'api',
+      rng: () => 0.5,
+    });
+    expect(elPull.ok).toBe(true);
+
+    const legPull = performGachaPull({
+      save,
+      data,
+      poolId: 'legend',
+      count: 1,
+      currency: 'ticket',
+      rng: () => 0.5,
+    });
+    expect(legPull.ok).toBe(true);
   });
 });
