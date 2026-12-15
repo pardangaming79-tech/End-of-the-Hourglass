@@ -196,14 +196,39 @@ export interface GachaPoolDef {
   requiredClearedStageId: string | null;
   description: string;
   rateOverrides: Record<RarityId, number> | null;
+  heroIds?: string[];
+  legendPityEnabled?: boolean;
+  pullCurrency?: 'standard' | 'legendTicket';
+}
+
+export type LegendPoolRewardKind =
+  | 'hero'
+  | 'legendFragment'
+  | 'expMaterial'
+  | 'gold'
+  | 'gearMaterial'
+  | 'gachaTicket'
+  | 'gem';
+
+export interface LegendPoolRewardDef {
+  id: string;
+  kind: LegendPoolRewardKind;
+  nama: string;
+  rate: number;
+  amount: number;
+  rarity: RarityId;
+  heroIds?: string[];
 }
 
 export interface GachaConfigData {
   ticketCostPerPull: number;
+  legendTicketCostPerPull: number;
   gemCostPerPull: number;
   epicPityPulls: number;
   legendPityPulls: number;
+  legendPoolPityPulls: number;
   duplicateFragmentsByRarity: Record<RarityId, number>;
+  legendPoolRewards: LegendPoolRewardDef[];
   pools: GachaPoolDef[];
 }
 
