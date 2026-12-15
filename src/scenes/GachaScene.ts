@@ -324,14 +324,17 @@ export class GachaScene extends Phaser.Scene {
         .setOrigin(0.5),
     );
 
-    const rateLine = rates
-      .map((r) => `${r.rarity.toUpperCase()} ${r.rate}%`)
-      .join('  •  ');
+    const rateLine =
+      pool.id === 'legend'
+        ? cfg.legendPoolRewards.map((r) => `${r.nama} ${r.rate}%`).join('  •  ')
+        : `${rates
+            .map((r) => `${r.rarity.toUpperCase()} ${r.rate}%`)
+            .join('  •  ')}  |  10x Guaranteed Rare+`;
     root.add(
       this.add
-        .text(cx, 174, `${rateLine}  |  10x Guaranteed Rare+`, {
+        .text(cx, 174, rateLine, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: '12px',
+          fontSize: pool.id === 'legend' ? '11px' : '12px',
           color: '#94a3b8',
         })
         .setOrigin(0.5),
@@ -340,10 +343,15 @@ export class GachaScene extends Phaser.Scene {
     // Pity badge on right side of banner
     const epicPity = this.saveData.gachaPity?.pullsSinceEpic ?? 0;
     const legendPity = this.saveData.gachaPity?.pullsSinceLegend ?? 0;
+    const legendPoolPity =
+      this.saveData.gachaPity?.legendPoolPullsSinceLegend ?? 0;
     const showLegendPity = pool.legendPityEnabled ?? true;
-    const pityLines = showLegendPity
-      ? `Epic Pity: ${epicPity}/${cfg.epicPityPulls}\nLegend Pity: ${legendPity}/${cfg.legendPityPulls}`
-      : `Epic Pity: ${epicPity}/${cfg.epicPityPulls}`;
+    const pityLines =
+      pool.id === 'legend'
+        ? `Legend Pity: ${legendPoolPity}/${cfg.legendPoolPityPulls}`
+        : showLegendPity
+          ? `Epic Pity: ${epicPity}/${cfg.epicPityPulls}\nLegend Pity: ${legendPity}/${cfg.legendPityPulls}`
+          : `Epic Pity: ${epicPity}/${cfg.epicPityPulls}`;
     drawRpgPanel(this, 1138, 128, 214, 58, {
       fill: 0x1d1836,
       borderColor: 0x6d5ba3,
@@ -630,62 +638,110 @@ export class GachaScene extends Phaser.Scene {
     container.add([backdrop, panel, title, subtitle]);
 
     const poolHeroes = getPoolHeroes(pool, this.gameData);
-    const tiers = (['legend', 'epic', 'rare', 'uncommon', 'common'] as const);
-    let rowY = GAME_HEIGHT / 2 - 144;
 
-    for (const rId of tiers) {
-      const rDef = rarityMap.get(rId);
-      const rate = rateMap.get(rId) ?? 0;
-      const allTierHeroes = poolHeroes.filter((h) => h.rarity === rId);
-      const filteredHeroes =
-        pool.id === 'element'
-          ? allTierHeroes.filter((h) => h.element === this.focusElement)
-          : allTierHeroes;
-      const displayHeroes =
-        filteredHeroes.length > 0 ? filteredHeroes : allTierHeroes;
+    if (pool.id === 'legend') {
+      const rewards = this.gameData.gachaConfig.legendPoolRewards;
+      const rowH = 44;
+      let rowY = GAME_HEIGHT / 2 - 150;
 
-      const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 700, 62, {
-        fill: 0x192033,
-        borderColor: Phaser.Display.Color.HexStringToColor(
-          rDef?.colorHex ?? '#9aa5b1',
-        ).color,
-        borderWidth: 1.5,
-        radius: 10,
-        shadow: false,
-      });
+      for (const reward of rewards) {
+        const rDef = rarityMap.get(reward.rarity);
+        const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 700, rowH, {
+          fill: 0x192033,
+          borderColor: Phaser.Display.Color.HexStringToColor(
+            rDef?.colorHex ?? '#9aa5b1',
+          ).color,
+          borderWidth: 1.5,
+          radius: 10,
+          shadow: false,
+        });
 
-      const tierTxt = this.add
-        .text(
-          GAME_WIDTH / 2 - 330,
-          rowY,
-          `${(rDef?.nama ?? rId).toUpperCase()}\n${rate}%`,
-          {
+        const rateTxt = this.add
+          .text(GAME_WIDTH / 2 - 330, rowY, `${reward.rate}%`, {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: '13px',
+            fontSize: '14px',
             fontStyle: 'bold',
             color: rDef?.colorHex ?? '#cbd5e1',
-          },
-        )
-        .setOrigin(0, 0.5);
+          })
+          .setOrigin(0, 0.5);
 
-      const heroListStr =
-        displayHeroes.length > 0
-          ? displayHeroes
-              .map((h) => `${h.nama} (${h.element} • ${h.role})`)
-              .join(',   ')
-          : 'No heroes in this tier';
+        const detailStr =
+          reward.kind === 'hero'
+            ? `${reward.nama}: ${poolHeroes.map((h) => `${h.nama} (${h.element} • ${h.role})`).join(',   ')}`
+            : reward.kind === 'legendFragment'
+              ? `${reward.nama}  •  +${reward.amount} Fragmen (${poolHeroes.map((h) => h.nama).join(' / ')})`
+              : `${reward.nama}  •  +${reward.amount.toLocaleString('en-US')}`;
 
-      const heroesTxt = this.add
-        .text(GAME_WIDTH / 2 - 210, rowY, heroListStr, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '12px',
-          color: '#e2e8f0',
-          wordWrap: { width: 530 },
-        })
-        .setOrigin(0, 0.5);
+        const detailTxt = this.add
+          .text(GAME_WIDTH / 2 - 250, rowY, detailStr, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '13px',
+            color: '#e2e8f0',
+            wordWrap: { width: 570 },
+          })
+          .setOrigin(0, 0.5);
 
-      container.add([rowBox, tierTxt, heroesTxt]);
-      rowY += 72;
+        container.add([rowBox, rateTxt, detailTxt]);
+        rowY += 52;
+      }
+    } else {
+      const tiers = (['legend', 'epic', 'rare', 'uncommon', 'common'] as const);
+      let rowY = GAME_HEIGHT / 2 - 144;
+
+      for (const rId of tiers) {
+        const rDef = rarityMap.get(rId);
+        const rate = rateMap.get(rId) ?? 0;
+        const allTierHeroes = poolHeroes.filter((h) => h.rarity === rId);
+        const filteredHeroes =
+          pool.id === 'element'
+            ? allTierHeroes.filter((h) => h.element === this.focusElement)
+            : allTierHeroes;
+        const displayHeroes =
+          filteredHeroes.length > 0 ? filteredHeroes : allTierHeroes;
+
+        const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 700, 62, {
+          fill: 0x192033,
+          borderColor: Phaser.Display.Color.HexStringToColor(
+            rDef?.colorHex ?? '#9aa5b1',
+          ).color,
+          borderWidth: 1.5,
+          radius: 10,
+          shadow: false,
+        });
+
+        const tierTxt = this.add
+          .text(
+            GAME_WIDTH / 2 - 330,
+            rowY,
+            `${(rDef?.nama ?? rId).toUpperCase()}\n${rate}%`,
+            {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '13px',
+              fontStyle: 'bold',
+              color: rDef?.colorHex ?? '#cbd5e1',
+            },
+          )
+          .setOrigin(0, 0.5);
+
+        const heroListStr =
+          displayHeroes.length > 0
+            ? displayHeroes
+                .map((h) => `${h.nama} (${h.element} • ${h.role})`)
+                .join(',   ')
+            : 'No heroes in this tier';
+
+        const heroesTxt = this.add
+          .text(GAME_WIDTH / 2 - 210, rowY, heroListStr, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '12px',
+            color: '#e2e8f0',
+            wordWrap: { width: 530 },
+          })
+          .setOrigin(0, 0.5);
+
+        container.add([rowBox, tierTxt, heroesTxt]);
+        rowY += 72;
+      }
     }
 
     createRpgButton(

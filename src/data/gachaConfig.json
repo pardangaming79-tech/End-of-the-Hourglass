@@ -4,6 +4,7 @@
   "gemCostPerPull": 300,
   "epicPityPulls": 10,
   "legendPityPulls": 80,
+  "legendPoolPityPulls": 30,
   "duplicateFragmentsByRarity": {
     "common": 5,
     "uncommon": 10,
@@ -11,6 +12,66 @@
     "epic": 30,
     "legend": 50
   },
+  "legendPoolRewards": [
+    {
+      "id": "legend_hero",
+      "kind": "hero",
+      "nama": "Hero Legend",
+      "rate": 4,
+      "amount": 1,
+      "rarity": "legend",
+      "heroIds": ["dawn_vanguard", "void_reaper"]
+    },
+    {
+      "id": "legend_fragment",
+      "kind": "legendFragment",
+      "nama": "Fragmen Hero Legend",
+      "rate": 12,
+      "amount": 10,
+      "rarity": "epic",
+      "heroIds": ["dawn_vanguard", "void_reaper"]
+    },
+    {
+      "id": "exp_material_large",
+      "kind": "expMaterial",
+      "nama": "EXP Material Besar",
+      "rate": 24,
+      "amount": 500,
+      "rarity": "rare"
+    },
+    {
+      "id": "gold_pack",
+      "kind": "gold",
+      "nama": "Gold",
+      "rate": 24,
+      "amount": 2000,
+      "rarity": "rare"
+    },
+    {
+      "id": "gear_material",
+      "kind": "gearMaterial",
+      "nama": "Material Gear",
+      "rate": 16,
+      "amount": 1,
+      "rarity": "rare"
+    },
+    {
+      "id": "normal_ticket",
+      "kind": "gachaTicket",
+      "nama": "Tiket Biasa",
+      "rate": 12,
+      "amount": 2,
+      "rarity": "uncommon"
+    },
+    {
+      "id": "gem_pack",
+      "kind": "gem",
+      "nama": "Gem",
+      "rate": 8,
+      "amount": 150,
+      "rarity": "epic"
+    }
+  ],
   "pools": [
     {
       "id": "standard",
@@ -66,32 +127,14 @@
       "id": "legend",
       "nama": "Pool Legenda",
       "requiredClearedStageId": null,
-      "description": "Peluang Legend & Epic lebih tinggi.",
+      "description": "Hero Legend (Aurelia & Nyx) dan hadiah selingan.",
       "legendPityEnabled": true,
       "pullCurrency": "legendTicket",
       "heroIds": [
-        "ignis_warden",
-        "ember_deadeye",
-        "sylva_support",
-        "thorn_reaper",
-        "stone_warden",
-        "quake_vanguard",
-        "volt_reaper",
-        "spark_deadeye",
-        "tide_vanguard",
-        "mist_support",
-        "halo_support",
-        "dusk_deadeye",
         "dawn_vanguard",
         "void_reaper"
       ],
-      "rateOverrides": {
-        "common": 30,
-        "uncommon": 30,
-        "rare": 22,
-        "epic": 12,
-        "legend": 6
-      }
+      "rateOverrides": null
     }
   ]
 }

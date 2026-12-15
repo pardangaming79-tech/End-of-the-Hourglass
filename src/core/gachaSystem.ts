@@ -4,15 +4,31 @@ import type {
   GachaPoolId,
   GameDataBundle,
   HeroDef,
+  LegendPoolRewardDef,
+  LegendPoolRewardKind,
   RarityId,
 } from '../data/types';
-import type { OwnedHeroSave, SaveData } from '../save/saveManager';
+import type {
+  GearInventorySave,
+  OwnedHeroSave,
+  SaveData,
+} from '../save/saveManager';
+
+export interface GachaBonusRewardInfo {
+  rewardId: string;
+  kind: LegendPoolRewardKind;
+  nama: string;
+  amount: number;
+  heroId?: string;
+  heroName?: string;
+}
 
 export interface GachaPullResultItem {
-  hero: HeroDef;
+  hero?: HeroDef;
   rarity: RarityId;
   isDuplicate: boolean;
   fragmentsAdded: number;
+  bonusReward?: GachaBonusRewardInfo;
 }
 
 export type GachaPullOutcome =
@@ -128,6 +144,187 @@ export interface PerformGachaOptions {
   rng?: () => number;
 }
 
+function rollLegendPoolReward(
+  rewards: LegendPoolRewardDef[],
+  rng: () => number,
+): LegendPoolRewardDef {
+  const total = rewards.reduce((sum, r) => sum + r.rate, 0);
+  const roll = rng() * total;
+  let acc = 0;
+  for (const reward of rewards) {
+    acc += reward.rate;
+    if (roll < acc) {
+      return reward;
+    }
+  }
+  return rewards[rewards.length - 1];
+}
+
+function pickLegendPoolHero(
+  candidateIds: string[],
+  ownedHeroes: OwnedHeroSave[],
+  data: GameDataBundle,
+  rng: () => number,
+): HeroDef {
+  const ownedSet = new Set(ownedHeroes.map((h) => h.heroId));
+  const unownedIds = candidateIds.filter((id) => !ownedSet.has(id));
+  const poolIds = unownedIds.length > 0 ? unownedIds : candidateIds;
+  const idx = Math.min(poolIds.length - 1, Math.floor(rng() * poolIds.length));
+  const chosenId = poolIds[idx];
+  return data.heroes.heroes.find((h) => h.id === chosenId)!;
+}
+
+function performLegendPoolPull(
+  save: SaveData,
+  data: GameDataBundle,
+  pool: GachaPoolDef,
+  count: 1 | 10,
+  cost: number,
+  rng: () => number,
+): GachaPullOutcome {
+  const cfg = data.gachaConfig;
+  const rewards = cfg.legendPoolRewards;
+  const heroRewardDef = rewards.find((r) => r.kind === 'hero')!;
+  const poolHeroIds =
+    pool.heroIds && pool.heroIds.length > 0
+      ? pool.heroIds
+      : heroRewardDef.heroIds ?? ['dawn_vanguard', 'void_reaper'];
+
+  let legendPoolPullsSinceLegend =
+    save.gachaPity?.legendPoolPullsSinceLegend ?? 0;
+
+  const nextCurrencies = {
+    ...save.currencies,
+    legendTicket: save.currencies.legendTicket - cost,
+  };
+  const nextHeroes: OwnedHeroSave[] = save.heroes.map((h) => ({ ...h }));
+  const nextGears: GearInventorySave[] = (save.gears ?? []).map((g) => ({
+    ...g,
+  }));
+  const results: GachaPullResultItem[] = [];
+
+  for (let i = 0; i < count; i++) {
+    legendPoolPullsSinceLegend++;
+
+    const reward =
+      legendPoolPullsSinceLegend >= cfg.legendPoolPityPulls
+        ? heroRewardDef
+        : rollLegendPoolReward(rewards, rng);
+
+    if (reward.kind === 'hero') {
+      legendPoolPullsSinceLegend = 0;
+      const hero = pickLegendPoolHero(poolHeroIds, nextHeroes, data, rng);
+      const existing = nextHeroes.find((h) => h.heroId === hero.id);
+
+      if (existing) {
+        const frags = cfg.duplicateFragmentsByRarity[hero.rarity];
+        existing.fragments += frags;
+        results.push({
+          hero,
+          rarity: hero.rarity,
+          isDuplicate: true,
+          fragmentsAdded: frags,
+        });
+      } else {
+        nextHeroes.push({
+          heroId: hero.id,
+          level: 1,
+          skillLevel: 1,
+          fragments: 0,
+        });
+        results.push({
+          hero,
+          rarity: hero.rarity,
+          isDuplicate: false,
+          fragmentsAdded: 0,
+        });
+      }
+    } else if (reward.kind === 'legendFragment') {
+      const fragIds = reward.heroIds ?? poolHeroIds;
+      const idx = Math.min(fragIds.length - 1, Math.floor(rng() * fragIds.length));
+      const targetId = fragIds[idx];
+      const targetHero = data.heroes.heroes.find((h) => h.id === targetId);
+      const existing = nextHeroes.find((h) => h.heroId === targetId);
+
+      if (existing) {
+        existing.fragments += reward.amount;
+      } else {
+        nextHeroes.push({
+          heroId: targetId,
+          level: 1,
+          skillLevel: 1,
+          fragments: reward.amount,
+        });
+      }
+
+      results.push({
+        rarity: reward.rarity,
+        isDuplicate: false,
+        fragmentsAdded: reward.amount,
+        bonusReward: {
+          rewardId: reward.id,
+          kind: reward.kind,
+          nama: reward.nama,
+          amount: reward.amount,
+          heroId: targetId,
+          heroName: targetHero?.nama ?? targetId,
+        },
+      });
+    } else {
+      if (reward.kind === 'expMaterial') {
+        nextCurrencies.expMaterial += reward.amount;
+      } else if (reward.kind === 'gold') {
+        nextCurrencies.gold += reward.amount;
+      } else if (reward.kind === 'gachaTicket') {
+        nextCurrencies.gachaTicket += reward.amount;
+      } else if (reward.kind === 'gem') {
+        nextCurrencies.gem += reward.amount;
+      } else if (reward.kind === 'gearMaterial') {
+        const gearId = 'material_gear';
+        const existingGear = nextGears.find((g) => g.id === gearId);
+        if (existingGear) {
+          existingGear.count += reward.amount;
+        } else {
+          nextGears.push({
+            id: gearId,
+            nama: reward.nama,
+            rarity: reward.rarity,
+            count: reward.amount,
+          });
+        }
+      }
+
+      results.push({
+        rarity: reward.rarity,
+        isDuplicate: false,
+        fragmentsAdded: 0,
+        bonusReward: {
+          rewardId: reward.id,
+          kind: reward.kind,
+          nama: reward.nama,
+          amount: reward.amount,
+        },
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    save: {
+      ...save,
+      currencies: nextCurrencies,
+      heroes: nextHeroes,
+      gears: nextGears,
+      gachaPity: {
+        pullsSinceEpic: save.gachaPity?.pullsSinceEpic ?? 0,
+        pullsSinceLegend: save.gachaPity?.pullsSinceLegend ?? 0,
+        legendPoolPullsSinceLegend,
+      },
+    },
+    results,
+  };
+}
+
 /**
  * Executes 1x or 10x gacha pull with pity (Epic=10, Legend=80),
  * 10x Rare+ guarantee, and duplicate-to-fragment conversion.
@@ -179,6 +376,10 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
   }
   if (currency === 'gem' && save.currencies.gem < cost) {
     return { ok: false, reason: `Gem tidak cukup (butuh ${cost}).` };
+  }
+
+  if (pool.id === 'legend') {
+    return performLegendPoolPull(save, data, pool, count, cost, rng);
   }
 
   const rates = getPoolRates(pool, data);
@@ -275,6 +476,8 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
     gachaPity: {
       pullsSinceEpic,
       pullsSinceLegend,
+      legendPoolPullsSinceLegend:
+        save.gachaPity?.legendPoolPullsSinceLegend ?? 0,
     },
   };
 

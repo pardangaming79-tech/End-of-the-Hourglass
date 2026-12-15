@@ -30,6 +30,7 @@ export interface StageProgressSave {
 export interface GachaPitySave {
   pullsSinceEpic: number;
   pullsSinceLegend: number;
+  legendPoolPullsSinceLegend?: number;
 }
 
 export interface DailyShopItemSave {
@@ -114,6 +115,7 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
     gachaPity: {
       pullsSinceEpic: 0,
       pullsSinceLegend: 0,
+      legendPoolPullsSinceLegend: 0,
     },
     lastOnlineAt: now,
     updatedAt: now,
@@ -159,10 +161,30 @@ export function migrateSaveData(raw: unknown): SaveData {
   let normalized = raw;
   if (isPlainObject(raw.currencies) && raw.currencies.legendTicket === undefined) {
     normalized = {
-      ...raw,
+      ...normalized,
       currencies: {
         ...raw.currencies,
         legendTicket: 0,
+      },
+    };
+  }
+  if (isPlainObject(normalized.gachaPity)) {
+    if (normalized.gachaPity.legendPoolPullsSinceLegend === undefined) {
+      normalized = {
+        ...normalized,
+        gachaPity: {
+          ...normalized.gachaPity,
+          legendPoolPullsSinceLegend: 0,
+        },
+      };
+    }
+  } else if (normalized.gachaPity === undefined) {
+    normalized = {
+      ...normalized,
+      gachaPity: {
+        pullsSinceEpic: 0,
+        pullsSinceLegend: 0,
+        legendPoolPullsSinceLegend: 0,
       },
     };
   }

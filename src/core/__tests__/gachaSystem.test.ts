@@ -38,11 +38,13 @@ describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
     expect(elHeroes.some((h) => h.rarity === 'legend')).toBe(false);
 
     const legPool = data.gachaConfig.pools.find((p) => p.id === 'legend')!;
-    const legRates = getPoolRates(legPool, data);
-    expect(legRates.find((r) => r.rarity === 'legend')?.rate).toBeGreaterThan(0);
     const legHeroes = getPoolHeroes(legPool, data);
-    expect(legHeroes.some((h) => h.nama === 'Aurelia')).toBe(true);
-    expect(legHeroes.some((h) => h.nama === 'Nyx')).toBe(true);
+    expect(legHeroes.map((h) => h.id)).toEqual(['dawn_vanguard', 'void_reaper']);
+    const legRewardSum = data.gachaConfig.legendPoolRewards.reduce(
+      (acc, r) => acc + r.rate,
+      0,
+    );
+    expect(legRewardSum).toBe(100);
   });
 
   it('never drops Legend and disables Legend pity on standard pool, while keeping Epic pity at 10 and Legend pity at 80 on legend pool', () => {
@@ -78,11 +80,15 @@ describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
     if (!stdHighRoll.ok) return;
     expect(stdHighRoll.results.every((r) => r.rarity !== 'legend')).toBe(true);
 
-    // On legend pool, pullsSinceLegend = 79 -> next pull must be forced to Legend
+    // On legend pool, 30-pull pity guarantees Legend hero and resets legendPoolPullsSinceLegend
     save = {
       ...stdEpicRes.save,
       currencies: { ...stdEpicRes.save.currencies, legendTicket: 1 },
-      gachaPity: { pullsSinceEpic: 9, pullsSinceLegend: 79 },
+      gachaPity: {
+        pullsSinceEpic: 9,
+        pullsSinceLegend: 0,
+        legendPoolPullsSinceLegend: 29,
+      },
     };
     const legendRes = performGachaPull({
       save,
@@ -90,13 +96,13 @@ describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
       poolId: 'legend',
       count: 1,
       currency: 'legendTicket',
-      rng: () => 0.0,
+      rng: () => 0.5,
     });
     expect(legendRes.ok).toBe(true);
     if (!legendRes.ok) return;
+    expect(legendRes.results[0].hero).toBeDefined();
     expect(legendRes.results[0].rarity).toBe('legend');
-    expect(legendRes.save.gachaPity?.pullsSinceLegend).toBe(0);
-    expect(legendRes.save.gachaPity?.pullsSinceEpic).toBe(0);
+    expect(legendRes.save.gachaPity?.legendPoolPullsSinceLegend).toBe(0);
   });
 
   it('guarantees at least 1 Rare+ in 10x pull and converts duplicates into fragments', () => {
@@ -232,5 +238,102 @@ describe('Gacha System — Rates, Pity, Guarantee & Pool Unlocks', () => {
     expect(ok10.ok).toBe(true);
     if (!ok10.ok) return;
     expect(ok10.save.currencies.legendTicket).toBe(1);
+  });
+
+  it('implements Legend pool 30-pull pity, natural reset, unowned hero priority, duplicate fragments, and side rewards', () => {
+    // 1. 29 pulls with non-hero RNG (0.5 -> EXP/Gold) do not trigger pity; 30th pull guarantees Legend hero
+    let save = createDefaultSave(1700000000000);
+    save.currencies.legendTicket = 30;
+
+    const pull29 = performGachaPull({
+      save,
+      data,
+      poolId: 'legend',
+      count: 10,
+      currency: 'legendTicket',
+      rng: () => 0.5,
+    });
+    expect(pull29.ok).toBe(true);
+    if (!pull29.ok) return;
+    expect(pull29.results.every((r) => !r.hero && Boolean(r.bonusReward))).toBe(true);
+    expect(pull29.save.gachaPity?.legendPoolPullsSinceLegend).toBe(10);
+
+    // Advance to 29 pulls without Legend
+    save = {
+      ...pull29.save,
+      gachaPity: {
+        pullsSinceEpic: 0,
+        pullsSinceLegend: 0,
+        legendPoolPullsSinceLegend: 29,
+      },
+    };
+    const pull30 = performGachaPull({
+      save,
+      data,
+      poolId: 'legend',
+      count: 1,
+      currency: 'legendTicket',
+      rng: () => 0.99, // would be Gem without pity, but 30th pull forces Legend hero
+    });
+    expect(pull30.ok).toBe(true);
+    if (!pull30.ok) return;
+    expect(pull30.results[0].hero?.rarity).toBe('legend');
+    expect(pull30.save.gachaPity?.legendPoolPullsSinceLegend).toBe(0);
+
+    // 2. Natural 4% Legend roll (rng = 0.01) resets pity counter from 15 to 0
+    save = {
+      ...createDefaultSave(1700000000000),
+      currencies: { ...createDefaultSave(1700000000000).currencies, legendTicket: 5 },
+      gachaPity: {
+        pullsSinceEpic: 0,
+        pullsSinceLegend: 0,
+        legendPoolPullsSinceLegend: 15,
+      },
+    };
+    const naturalLegend = performGachaPull({
+      save,
+      data,
+      poolId: 'legend',
+      count: 1,
+      currency: 'legendTicket',
+      rng: () => 0.01,
+    });
+    expect(naturalLegend.ok).toBe(true);
+    if (!naturalLegend.ok) return;
+    expect(naturalLegend.results[0].hero?.rarity).toBe('legend');
+    expect(naturalLegend.save.gachaPity?.legendPoolPullsSinceLegend).toBe(0);
+
+    // 3. Unowned hero priority: if player owns Aurelia (dawn_vanguard), next Legend MUST be Nyx (void_reaper)
+    const firstHeroId = naturalLegend.results[0].hero!.id;
+    const expectedSecondId =
+      firstHeroId === 'dawn_vanguard' ? 'void_reaper' : 'dawn_vanguard';
+    const secondLegend = performGachaPull({
+      save: naturalLegend.save,
+      data,
+      poolId: 'legend',
+      count: 1,
+      currency: 'legendTicket',
+      rng: () => 0.01, // even with rng = 0.01 (first index), must pick the unowned hero
+    });
+    expect(secondLegend.ok).toBe(true);
+    if (!secondLegend.ok) return;
+    expect(secondLegend.results[0].hero?.id).toBe(expectedSecondId);
+    expect(secondLegend.results[0].isDuplicate).toBe(false);
+
+    // 4. Duplicate conversion: once player owns both Aurelia and Nyx, next Legend converts to 50 fragments
+    const thirdLegend = performGachaPull({
+      save: secondLegend.save,
+      data,
+      poolId: 'legend',
+      count: 1,
+      currency: 'legendTicket',
+      rng: () => 0.01,
+    });
+    expect(thirdLegend.ok).toBe(true);
+    if (!thirdLegend.ok) return;
+    expect(thirdLegend.results[0].isDuplicate).toBe(true);
+    expect(thirdLegend.results[0].fragmentsAdded).toBe(
+      data.gachaConfig.duplicateFragmentsByRarity.legend,
+    );
   });
 });

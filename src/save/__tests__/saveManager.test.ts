@@ -33,6 +33,11 @@ describe('Save System — Export/Import & Checksum Validation', () => {
         highestClearedStageId: '2-3',
         clearedStageIds: ['1-1', '1-2', '1-10', '2-1', '2-2', '2-3'],
       },
+      gachaPity: {
+        pullsSinceEpic: 4,
+        pullsSinceLegend: 12,
+        legendPoolPullsSinceLegend: 19,
+      },
       lastOnlineAt: 1700001234567,
       updatedAt: 1700001234567,
     };
@@ -100,6 +105,7 @@ describe('Save System — Export/Import & Checksum Validation', () => {
 
     const migrated = migrateSaveData(legacyV2);
     expect(migrated.currencies.legendTicket).toBe(0);
+    expect(migrated.gachaPity?.legendPoolPullsSinceLegend).toBe(0);
 
     // Also test importing an old Save Code whose payload lacks legendTicket
     const json = JSON.stringify(legacyV2);

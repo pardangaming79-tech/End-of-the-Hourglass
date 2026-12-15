@@ -138,12 +138,8 @@ export function showGachaRevealOverlay(
 
     const anim = RARITY_ANIM[item.rarity];
     const rarityDef = rarityMap.get(item.rarity);
-    const elDef = elementMap.get(item.hero.element);
     const borderColor = Phaser.Display.Color.HexStringToColor(
       rarityDef?.colorHex ?? '#9aa5b1',
-    ).color;
-    const elColor = Phaser.Display.Color.HexStringToColor(
-      elDef?.color ?? '#8899aa',
     ).color;
 
     // Glow behind card (hidden until revealed)
@@ -183,24 +179,85 @@ export function showGachaRevealOverlay(
       radius: 12,
       corners: true,
     });
-    const avatar = drawRpgPanel(scene, 0, -34, 54, 54, {
-      fill: elColor,
-      shadeColor: 0x000000,
-      borderColor: 0xe2e8f0,
-      borderWidth: 2,
-      radius: 10,
-      shadow: false,
-    });
+    let avatarDisplay: Phaser.GameObjects.GameObject[];
+    let cardTitle = '';
+    let cardSub = '';
+    let cardStatus = '';
+    let statusColor = '#ffd166';
+
+    if (item.hero) {
+      const elDef = elementMap.get(item.hero.element);
+      const elColor = Phaser.Display.Color.HexStringToColor(
+        elDef?.color ?? '#8899aa',
+      ).color;
+      avatarDisplay = [
+        drawRpgPanel(scene, 0, -34, 54, 54, {
+          fill: elColor,
+          shadeColor: 0x000000,
+          borderColor: 0xe2e8f0,
+          borderWidth: 2,
+          radius: 10,
+          shadow: false,
+        }),
+      ];
+      cardTitle = item.hero.nama;
+      cardSub = `${(rarityDef?.nama ?? item.rarity).toUpperCase()} • ${item.hero.role}`;
+      cardStatus = item.isDuplicate
+        ? `+${item.fragmentsAdded} Fragments`
+        : 'NEW HERO!';
+      statusColor = item.isDuplicate ? '#ffd166' : '#06d6a0';
+    } else {
+      const reward = item.bonusReward!;
+      const rewardStyle: Record<string, { fill: number; tag: string; iconKey?: string }> = {
+        legendFragment: { fill: 0x6d28d9, tag: 'FRAG' },
+        expMaterial: { fill: 0x1d4ed8, tag: 'EXP' },
+        gold: { fill: 0xb45309, tag: 'GOLD' },
+        gearMaterial: { fill: 0x334155, tag: 'GEAR' },
+        gachaTicket: { fill: 0x0f766e, tag: 'TIX', iconKey: 'ticket-icon' },
+        gem: { fill: 0x5b21b6, tag: 'GEM', iconKey: 'gem-icon' },
+      };
+      const st = rewardStyle[reward.kind] ?? { fill: 0x334155, tag: 'ITEM' };
+      const box = drawRpgPanel(scene, 0, -34, 54, 54, {
+        fill: st.fill,
+        shadeColor: 0x000000,
+        borderColor,
+        borderWidth: 2,
+        radius: 10,
+        shadow: false,
+      });
+      if (st.iconKey && scene.textures.exists(st.iconKey)) {
+        avatarDisplay = [box, scene.add.image(0, -34, st.iconKey).setDisplaySize(34, 34)];
+      } else {
+        avatarDisplay = [
+          box,
+          scene.add
+            .text(0, -34, st.tag, {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: '#f8fafc',
+            })
+            .setOrigin(0.5),
+        ];
+      }
+      cardTitle = reward.nama;
+      cardSub = `${(rarityDef?.nama ?? item.rarity).toUpperCase()} • REWARD`;
+      cardStatus = reward.heroName
+        ? `+${reward.amount.toLocaleString('en-US')} ${reward.heroName}`
+        : `+${reward.amount.toLocaleString('en-US')}`;
+      statusColor = '#ffd166';
+    }
+
     const nameTxt = scene.add
-      .text(0, 12, item.hero.nama, {
+      .text(0, 12, cardTitle, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
     const rarityTxt = scene.add
-      .text(0, 34, `${(rarityDef?.nama ?? item.rarity).toUpperCase()} • ${item.hero.role}`, {
+      .text(0, 34, cardSub, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -208,20 +265,15 @@ export function showGachaRevealOverlay(
       })
       .setOrigin(0.5);
     const statusTxt = scene.add
-      .text(
-        0,
-        62,
-        item.isDuplicate ? `+${item.fragmentsAdded} Fragments` : 'NEW HERO!',
-        {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '12px',
-          fontStyle: 'bold',
-          color: item.isDuplicate ? '#ffd166' : '#06d6a0',
-        },
-      )
+      .text(0, 62, cardStatus, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: statusColor,
+      })
       .setOrigin(0.5);
 
-    cardFront.add([frontPanel, avatar, nameTxt, rarityTxt, statusTxt]);
+    cardFront.add([frontPanel, ...avatarDisplay, nameTxt, rarityTxt, statusTxt]);
     root.add(cardFront);
 
     slots.push({
@@ -235,7 +287,7 @@ export function showGachaRevealOverlay(
   });
 
   // Total Value summary + Close button (shown when all revealed or on SKIP)
-  const newHeroes = sorted.filter((r) => !r.isDuplicate).length;
+  const newHeroes = sorted.filter((r) => Boolean(r.hero) && !r.isDuplicate).length;
   const totalFragments = sorted.reduce((sum, r) => sum + r.fragmentsAdded, 0);
   const totalValue = sorted.reduce((sum, r) => sum + RARITY_ANIM[r.rarity].valueScore, 0);
 

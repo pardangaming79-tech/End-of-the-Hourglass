@@ -192,6 +192,29 @@ function validateGachaConfig(data: GachaConfigData, rarityIds: Set<RarityId>): v
   assert(data.gemCostPerPull > 0, 'gachaConfig.gemCostPerPull must be > 0');
   assert(data.epicPityPulls === 10, 'gachaConfig.epicPityPulls must be 10');
   assert(data.legendPityPulls === 80, 'gachaConfig.legendPityPulls must be 80');
+  assert(
+    data.legendPoolPityPulls > 0,
+    'gachaConfig.legendPoolPityPulls must be > 0',
+  );
+  assert(
+    Array.isArray(data.legendPoolRewards) && data.legendPoolRewards.length > 0,
+    'gachaConfig.legendPoolRewards must not be empty',
+  );
+  const legendRewardSum = data.legendPoolRewards.reduce(
+    (sum, r) => sum + r.rate,
+    0,
+  );
+  assert(
+    legendRewardSum === 100,
+    `gachaConfig.legendPoolRewards rates must sum to 100, got ${legendRewardSum}`,
+  );
+  for (const reward of data.legendPoolRewards) {
+    assert(reward.amount > 0, `legendPoolRewards "${reward.id}" amount must be > 0`);
+    assert(
+      rarityIds.has(reward.rarity),
+      `legendPoolRewards "${reward.id}" invalid rarity "${reward.rarity}"`,
+    );
+  }
   assert(data.pools.length === 3, `Expected 3 gacha pools, got ${data.pools.length}`);
 
   for (const rId of rarityIds) {
