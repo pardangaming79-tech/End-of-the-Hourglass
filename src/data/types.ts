@@ -287,6 +287,23 @@ export interface AfkConfigData {
   quickBattleGemCost: number;
 }
 
+export type EventTabId = 'stage' | 'toko' | 'misi' | 'login';
+
+export interface GameEventDef {
+  id: string;
+  nama: string;
+  deskripsi: string;
+  tema: ElementId[];
+  bannerUrl?: string | null;
+  startDate: string;
+  endDate: string;
+  tabs: EventTabId[];
+}
+
+export interface EventsData {
+  events: GameEventDef[];
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -300,4 +317,5 @@ export interface GameDataBundle {
   shopConfig: ShopConfigData;
   dropConfig: DropConfigData;
   afkConfig: AfkConfigData;
+  events: EventsData;
 }

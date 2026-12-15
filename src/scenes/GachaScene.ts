@@ -31,9 +31,10 @@ export class GachaScene extends Phaser.Scene {
     super(SceneKey.Gacha);
   }
 
-  create(): void {
+  create(data?: { selectedPoolId?: GachaPoolId }): void {
     this.saveData = loadSave();
     this.gameData = loadGameData();
+    this.selectedPoolId = data?.selectedPoolId ?? 'standard';
     this.lastResults = [];
     this.ensureLegendTicketTexture();
 

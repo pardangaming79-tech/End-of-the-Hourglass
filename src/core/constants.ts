@@ -11,6 +11,7 @@ export const SceneKey = {
   City: 'City',
   Gacha: 'Gacha',
   Shop: 'Shop',
+  Event: 'Event',
 } as const;
 
 export type SceneKeyType = (typeof SceneKey)[keyof typeof SceneKey];

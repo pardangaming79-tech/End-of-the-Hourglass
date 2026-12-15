@@ -3,6 +3,7 @@ import battleRulesJson from './battleRules.json';
 import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
+import eventsJson from './events.json';
 import gachaConfigJson from './gachaConfig.json';
 import heroesJson from './heroes.json';
 import powerConfigJson from './powerConfig.json';
@@ -17,6 +18,8 @@ import type {
   DropConfigData,
   ElementId,
   ElementsData,
+  EventTabId,
+  EventsData,
   GachaConfigData,
   GameDataBundle,
   HeroesData,
@@ -273,6 +276,49 @@ function validateAfkConfig(data: AfkConfigData): void {
   assert(data.maxQuickBattlePerDay > 0, 'afkConfig.maxQuickBattlePerDay must be > 0');
 }
 
+const VALID_EVENT_TABS = new Set<EventTabId>(['stage', 'toko', 'misi', 'login']);
+
+function validateEvents(data: EventsData, elementIds: Set<ElementId>): void {
+  assert(
+    Array.isArray(data.events) && data.events.length > 0,
+    'events.json must contain at least 1 event',
+  );
+  const seenIds = new Set<string>();
+  for (const ev of data.events) {
+    assert(typeof ev.id === 'string' && ev.id.length > 0, 'Event id must be non-empty');
+    assert(!seenIds.has(ev.id), `Duplicate event id "${ev.id}"`);
+    seenIds.add(ev.id);
+
+    assert(typeof ev.nama === 'string' && ev.nama.length > 0, `Event "${ev.id}" nama required`);
+    assert(
+      typeof ev.deskripsi === 'string' && ev.deskripsi.length > 0,
+      `Event "${ev.id}" deskripsi required`,
+    );
+
+    const startMs = Date.parse(ev.startDate);
+    const endMs = Date.parse(ev.endDate);
+    assert(!Number.isNaN(startMs), `Event "${ev.id}" has invalid startDate "${ev.startDate}"`);
+    assert(!Number.isNaN(endMs), `Event "${ev.id}" has invalid endDate "${ev.endDate}"`);
+    assert(endMs > startMs, `Event "${ev.id}" endDate must be after startDate`);
+
+    assert(
+      Array.isArray(ev.tema) && ev.tema.length > 0,
+      `Event "${ev.id}" must have at least one tema element`,
+    );
+    for (const el of ev.tema) {
+      assert(elementIds.has(el), `Event "${ev.id}" references unknown element "${el}"`);
+    }
+
+    assert(
+      Array.isArray(ev.tabs) && ev.tabs.length > 0,
+      `Event "${ev.id}" must have at least one tab`,
+    );
+    for (const tab of ev.tabs) {
+      assert(VALID_EVENT_TABS.has(tab), `Event "${ev.id}" has invalid tab "${tab}"`);
+    }
+  }
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -296,6 +342,7 @@ export function loadGameData(): GameDataBundle {
   const shopConfig = shopConfigJson as ShopConfigData;
   const dropConfig = dropConfigJson as DropConfigData;
   const afkConfig = afkConfigJson as AfkConfigData;
+  const events = eventsJson as EventsData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -309,6 +356,7 @@ export function loadGameData(): GameDataBundle {
   validateShopConfig(shopConfig);
   validateDropConfig(dropConfig);
   validateAfkConfig(afkConfig);
+  validateEvents(events, elementIds);
 
   cachedBundle = {
     elements,
@@ -323,6 +371,7 @@ export function loadGameData(): GameDataBundle {
     shopConfig,
     dropConfig,
     afkConfig,
+    events,
   };
   return cachedBundle;
 }

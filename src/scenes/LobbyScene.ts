@@ -6,6 +6,7 @@ import {
   hasUnclaimedAfkRewards,
 } from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { hasUnseenActiveEvents } from '../core/eventSystem';
 import {
   calculateHeroPower,
   calculateTeamPower,
@@ -312,8 +313,12 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private renderLeftSideButtons(): void {
-    this.createSideButton(76, 178, 'Event', 'side-event', true, () => {
-      this.showToast('Fractured Time Event is live!');
+    const showEventDot = hasUnseenActiveEvents(
+      this.gameData.events.events,
+      this.saveData,
+    );
+    this.createSideButton(76, 178, 'Event', 'side-event', showEventDot, () => {
+      this.scene.start(SceneKey.Event);
     });
 
     const afkPreview = calculateAfkPreview(this.saveData, this.gameData);

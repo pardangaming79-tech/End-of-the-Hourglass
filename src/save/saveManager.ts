@@ -78,6 +78,7 @@ export interface SaveData {
   gears?: GearInventorySave[];
   afkChest?: AfkChestSave;
   favoriteHeroIds?: string[];
+  seenEventIds?: string[];
   lastOnlineAt: number;
   updatedAt: number;
 }
@@ -117,6 +118,7 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
       pullsSinceLegend: 0,
       legendPoolPullsSinceLegend: 0,
     },
+    seenEventIds: [],
     lastOnlineAt: now,
     updatedAt: now,
   };
@@ -186,6 +188,12 @@ export function migrateSaveData(raw: unknown): SaveData {
         pullsSinceLegend: 0,
         legendPoolPullsSinceLegend: 0,
       },
+    };
+  }
+  if (normalized.seenEventIds === undefined) {
+    normalized = {
+      ...normalized,
+      seenEventIds: [],
     };
   }
 
@@ -286,6 +294,13 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
     !clearedStageIds.every((id) => typeof id === 'string' && id.length > 0)
   ) {
     throw new Error('clearedStageIds tidak valid.');
+  }
+  if (
+    data.seenEventIds !== undefined &&
+    (!Array.isArray(data.seenEventIds) ||
+      !data.seenEventIds.every((id) => typeof id === 'string' && id.length > 0))
+  ) {
+    throw new Error('seenEventIds tidak valid.');
   }
 }
 
