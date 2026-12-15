@@ -65,6 +65,11 @@ export interface AfkChestSave {
   quickBattleCount: number;
 }
 
+export interface EventLoginProgressSave {
+  claimedCount: number;
+  lastClaimDate: string | null;
+}
+
 export interface EventMissionEntrySave {
   progress: number;
   claimed: boolean;
@@ -131,6 +136,7 @@ export interface SaveData {
   eventTowers?: Record<string, EventTowerProgressSave>;
   eventShopPurchases?: Record<string, Record<string, number>>;
   eventMissions?: Record<string, EventMissionsSave>;
+  eventLogins?: Record<string, EventLoginProgressSave>;
   quests?: QuestStateSave;
   lastOnlineAt: number;
   updatedAt: number;
@@ -176,6 +182,7 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
     eventTowers: {},
     eventShopPurchases: {},
     eventMissions: {},
+    eventLogins: {},
     lastOnlineAt: now,
     updatedAt: now,
   };
@@ -275,6 +282,12 @@ export function migrateSaveData(raw: unknown): SaveData {
     normalized = {
       ...normalized,
       eventMissions: {},
+    };
+  }
+  if (normalized.eventLogins === undefined) {
+    normalized = {
+      ...normalized,
+      eventLogins: {},
     };
   }
 
@@ -435,6 +448,20 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
         !isPlainObject(evMission.eventWide)
       ) {
         throw new Error('Entri eventMissions tidak valid.');
+      }
+    }
+  }
+  if (data.eventLogins !== undefined) {
+    if (!isPlainObject(data.eventLogins)) {
+      throw new Error('eventLogins tidak valid.');
+    }
+    for (const entry of Object.values(data.eventLogins)) {
+      if (
+        !isPlainObject(entry) ||
+        !isNonNegativeInt(entry.claimedCount) ||
+        (entry.lastClaimDate !== null && typeof entry.lastClaimDate !== 'string')
+      ) {
+        throw new Error('Entri eventLogins tidak valid.');
       }
     }
   }

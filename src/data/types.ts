@@ -391,6 +391,33 @@ export interface EventMissionsConfigData {
   eventWide: EventMissionDef[];
 }
 
+export interface EventLoginFragmentReward {
+  heroId: string;
+  amount: number;
+}
+
+export interface EventLoginRewardsDef {
+  tokens?: number;
+  gold?: number;
+  expMaterial?: number;
+  gem?: number;
+  gearMaterial?: number;
+  gachaTicket?: number;
+  legendTicket?: number;
+  fragments?: EventLoginFragmentReward[];
+}
+
+export interface EventLoginDayDef {
+  day: number;
+  label: string;
+  rewards: EventLoginRewardsDef;
+}
+
+export interface EventLoginConfigData {
+  eventId: string;
+  days: EventLoginDayDef[];
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -408,4 +435,5 @@ export interface GameDataBundle {
   eventTower: EventTowerConfigData;
   eventShop: EventShopConfigData;
   eventMissions: EventMissionsConfigData;
+  eventLogin: EventLoginConfigData;
 }

@@ -1,6 +1,13 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import {
+  claimEventLoginReward,
+  getEventLoginDayStates,
+  getEventLoginProgress,
+  hasClaimableEventLogin,
+  isEventLoginCompleted,
+} from '../core/eventLogin';
+import {
   claimAllEventMissions,
   claimEventMission,
   formatTimeUntilDailyReset,
@@ -565,6 +572,9 @@ export class EventScene extends Phaser.Scene {
     const hasMissionDot =
       ev.id === this.gameData.eventMissions.eventId &&
       hasClaimableEventMissions(this.saveData, ev.id, this.gameData, now);
+    const hasLoginDot =
+      ev.id === this.gameData.eventLogin.eventId &&
+      hasClaimableEventLogin(this.saveData, ev.id, this.gameData, now);
 
     ev.tabs.forEach((tabId, idx) => {
       const tx = tabStartX + idx * (tabW + tabGap);
@@ -584,7 +594,11 @@ export class EventScene extends Phaser.Scene {
           this.rebuildUI();
         },
       });
-      if (tabId === 'misi' && hasMissionDot && !isTabDisabled) {
+      if (
+        ((tabId === 'misi' && hasMissionDot) ||
+          (tabId === 'login' && hasLoginDot)) &&
+        !isTabDisabled
+      ) {
         root.add(
           this.add
             .circle(tx + tabW / 2 - 10, tabY - 12, 6, 0xdc2626)
@@ -667,6 +681,11 @@ export class EventScene extends Phaser.Scene {
 
     if (this.selectedTab === 'stage' && ev.id === this.gameData.eventTower.eventId) {
       this.renderTowerTab(root, ev, cx);
+      return;
+    }
+
+    if (this.selectedTab === 'login' && ev.id === this.gameData.eventLogin.eventId) {
+      this.renderLoginTab(root, ev, cx, now);
       return;
     }
 
@@ -1554,6 +1573,197 @@ export class EventScene extends Phaser.Scene {
 
     eventItems.forEach((item, idx) => {
       drawMissionRow(item, rightX, 372 + idx * 51, 424, 44);
+    });
+  }
+
+  private renderLoginTab(
+    root: Phaser.GameObjects.Container,
+    ev: GameEventDef,
+    cx: number,
+    nowMs: number,
+  ): void {
+    const dayStates = getEventLoginDayStates(
+      this.saveData,
+      ev.id,
+      this.gameData,
+      nowMs,
+    );
+    const prog = getEventLoginProgress(this.saveData, ev.id);
+    const completed = isEventLoginCompleted(this.saveData, ev.id, this.gameData);
+    const hasClaimable = dayStates.some((d) => d.status === 'claimable');
+
+    const statusStr = completed
+      ? 'Selesai — Semua 7 hadiah login telah diklaim!'
+      : hasClaimable
+        ? `Hadiah Hari ${prog.claimedCount + 1} siap diklaim!`
+        : `Kembali besok  •  ${formatTimeUntilDailyReset(nowMs)}`;
+
+    root.add(
+      this.add
+        .text(cx - 438, 330, statusStr, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: completed ? '#06d6a0' : hasClaimable ? '#ffd166' : '#7dd3fc',
+        })
+        .setOrigin(0, 0.5),
+    );
+
+    if (import.meta.env.DEV) {
+      createRpgButton(this, cx + 356, 330, 168, 28, 'DEV reset klaim login', {
+        variant: 'neutral',
+        fontSize: '10px',
+        radius: 6,
+        container: root,
+        onClick: () => {
+          this.saveData = saveProgress({
+            ...this.saveData,
+            eventLogins: {
+              ...(this.saveData.eventLogins ?? {}),
+              [ev.id]: { claimedCount: 0, lastClaimDate: null },
+            },
+          });
+          this.rebuildUI();
+        },
+      });
+    }
+
+    const formatRewardLines = (dayIdx: number): string => {
+      const r = dayStates[dayIdx].dayDef.rewards;
+      const parts: string[] = [];
+      if (r.tokens) parts.push(`+${r.tokens} Token Gerhana`);
+      if (r.gold) parts.push(`+${r.gold.toLocaleString('en-US')} Gold`);
+      if (r.expMaterial) parts.push(`+${r.expMaterial} EXP Besar`);
+      if (r.gem) parts.push(`+${r.gem} Gem`);
+      if (r.gearMaterial) parts.push(`+${r.gearMaterial} Material Gear`);
+      if (r.gachaTicket) parts.push(`+${r.gachaTicket} Tiket Biasa`);
+      if (r.legendTicket) parts.push(`+${r.legendTicket} Tiket Legenda`);
+      if (r.fragments) {
+        const heroMap = new Map(
+          this.gameData.heroes.heroes.map((h) => [h.id, h.nama]),
+        );
+        for (const f of r.fragments) {
+          parts.push(`+${f.amount} Fragmen ${heroMap.get(f.heroId) ?? f.heroId}`);
+        }
+      }
+      return parts.join('\n');
+    };
+
+    const cardH = 138;
+    const gapX = 14;
+    const smallW = 212;
+    const totalRow1W = 4 * smallW + 3 * gapX;
+    const row1StartX = cx - totalRow1W / 2 + smallW / 2;
+
+    const positions: { x: number; y: number; w: number; isDay7: boolean }[] = [
+      { x: row1StartX + 0 * (smallW + gapX), y: 428, w: smallW, isDay7: false },
+      { x: row1StartX + 1 * (smallW + gapX), y: 428, w: smallW, isDay7: false },
+      { x: row1StartX + 2 * (smallW + gapX), y: 428, w: smallW, isDay7: false },
+      { x: row1StartX + 3 * (smallW + gapX), y: 428, w: smallW, isDay7: false },
+      { x: row1StartX + 0 * (smallW + gapX), y: 584, w: smallW, isDay7: false },
+      { x: row1StartX + 1 * (smallW + gapX), y: 584, w: smallW, isDay7: false },
+      {
+        x: row1StartX + 2.5 * (smallW + gapX),
+        y: 584,
+        w: smallW * 2 + gapX,
+        isDay7: true,
+      },
+    ];
+
+    dayStates.forEach((state, idx) => {
+      const pos = positions[idx];
+      const isClaimed = state.status === 'claimed';
+      const isClaimable = state.status === 'claimable';
+
+      drawRpgPanel(this, pos.x, pos.y, pos.w, cardH, {
+        fill: isClaimed
+          ? 0x111521
+          : isClaimable
+            ? 0x26213d
+            : pos.isDay7
+              ? 0x231b16
+              : 0x131b2e,
+        fillAlpha: isClaimed ? 0.65 : 0.96,
+        borderColor: isClaimable
+          ? 0xffd166
+          : pos.isDay7
+            ? 0xc99a49
+            : isClaimed
+              ? 0x2b3347
+              : 0x4d5870,
+        borderWidth: isClaimable || pos.isDay7 ? 1.5 : 1,
+        radius: 10,
+        corners: pos.isDay7 || isClaimable,
+        shadow: false,
+        container: root,
+      });
+
+      root.add(
+        this.add
+          .text(
+            pos.x - pos.w / 2 + 12,
+            pos.y - 48,
+            isClaimed ? `✓ ${state.dayDef.label}` : state.dayDef.label,
+            {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: pos.isDay7 ? '15px' : '13px',
+              fontStyle: 'bold',
+              color: isClaimed
+                ? '#06d6a0'
+                : isClaimable || pos.isDay7
+                  ? '#ffd166'
+                  : '#e2e8f0',
+            },
+          )
+          .setOrigin(0, 0.5),
+      );
+
+      if (pos.isDay7 && this.textures.exists('legend-ticket-icon')) {
+        const icon = this.add
+          .image(pos.x + pos.w / 2 - 28, pos.y - 44, 'legend-ticket-icon')
+          .setDisplaySize(28, 28);
+        if (isClaimed) icon.setAlpha(0.45);
+        root.add(icon);
+      } else if (this.textures.exists('eclipse-token-icon')) {
+        const icon = this.add
+          .image(pos.x + pos.w / 2 - 24, pos.y - 44, 'eclipse-token-icon')
+          .setDisplaySize(22, 22);
+        if (isClaimed) icon.setAlpha(0.45);
+        root.add(icon);
+      }
+
+      root.add(
+        this.add
+          .text(pos.x, pos.y - 6, formatRewardLines(idx), {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: pos.isDay7 ? '13px' : '11px',
+            fontStyle: 'bold',
+            color: isClaimed ? '#64748b' : '#f8fafc',
+            align: 'center',
+            lineSpacing: 3,
+          })
+          .setOrigin(0.5),
+      );
+
+      const btnLabel = isClaimed ? 'Diklaim' : isClaimable ? 'Klaim' : 'Terkunci';
+      createRpgButton(this, pos.x, pos.y + 42, pos.w - 28, 28, btnLabel, {
+        variant: isClaimable ? 'gold' : 'neutral',
+        disabled: !isClaimable,
+        fontSize: '12px',
+        radius: 6,
+        container: root,
+        onClick: () => {
+          if (!isClaimable) return;
+          const res = claimEventLoginReward(this.saveData, ev.id, this.gameData);
+          if (!res.ok) {
+            this.showToast(res.reason);
+            return;
+          }
+          this.saveData = saveProgress(res.save);
+          this.rebuildUI();
+          this.showToast(`Hadiah ${state.dayDef.label} berhasil diklaim!`);
+        },
+      });
     });
   }
 

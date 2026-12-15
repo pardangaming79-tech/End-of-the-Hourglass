@@ -6,6 +6,7 @@ import {
   hasUnclaimedAfkRewards,
 } from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { hasClaimableEventLogin } from '../core/eventLogin';
 import { hasClaimableEventMissions } from '../core/eventMissions';
 import { hasUnseenActiveEvents } from '../core/eventSystem';
 import {
@@ -335,6 +336,11 @@ export class LobbyScene extends Phaser.Scene {
       hasClaimableEventMissions(
         this.saveData,
         this.gameData.eventMissions.eventId,
+        this.gameData,
+      ) ||
+      hasClaimableEventLogin(
+        this.saveData,
+        this.gameData.eventLogin.eventId,
         this.gameData,
       );
     this.createSideButton(76, 178, 'Event', 'side-event', showEventDot, () => {

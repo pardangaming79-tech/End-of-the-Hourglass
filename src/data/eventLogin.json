@@ -1,0 +1,45 @@
+{
+  "eventId": "eclipse-01",
+  "days": [
+    {
+      "day": 1,
+      "label": "Hari 1",
+      "rewards": { "tokens": 20, "gold": 2000 }
+    },
+    {
+      "day": 2,
+      "label": "Hari 2",
+      "rewards": { "expMaterial": 5 }
+    },
+    {
+      "day": 3,
+      "label": "Hari 3",
+      "rewards": { "gem": 100 }
+    },
+    {
+      "day": 4,
+      "label": "Hari 4",
+      "rewards": { "tokens": 30, "gearMaterial": 5 }
+    },
+    {
+      "day": 5,
+      "label": "Hari 5",
+      "rewards": { "gachaTicket": 2 }
+    },
+    {
+      "day": 6,
+      "label": "Hari 6",
+      "rewards": {
+        "fragments": [
+          { "heroId": "dawn_vanguard", "amount": 10 },
+          { "heroId": "void_reaper", "amount": 10 }
+        ]
+      }
+    },
+    {
+      "day": 7,
+      "label": "Hari 7",
+      "rewards": { "legendTicket": 1, "tokens": 50 }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
 import eventsJson from './events.json';
+import eventLoginJson from './eventLogin.json';
 import eventMissionsJson from './eventMissions.json';
 import eventShopJson from './eventShop.json';
 import eventTowerJson from './eventTower.json';
@@ -21,6 +22,7 @@ import type {
   DropConfigData,
   ElementId,
   ElementsData,
+  EventLoginConfigData,
   EventMissionActionType,
   EventMissionsConfigData,
   EventShopConfigData,
@@ -427,6 +429,40 @@ function validateEventMissions(
   }
 }
 
+function validateEventLogin(
+  data: EventLoginConfigData,
+  eventsData: EventsData,
+  heroIds: Set<string>,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventLogin.eventId "${data.eventId}" not found in events.json`,
+  );
+  assert(
+    Array.isArray(data.days) && data.days.length === 7,
+    'eventLogin.days must have exactly 7 days',
+  );
+  data.days.forEach((d, idx) => {
+    assert(d.day === idx + 1, `eventLogin day at index ${idx} must be ${idx + 1}`);
+    const r = d.rewards;
+    const fragSum = (r.fragments ?? []).reduce((sum, f) => {
+      assert(heroIds.has(f.heroId), `eventLogin day ${d.day} unknown heroId "${f.heroId}"`);
+      assert(f.amount > 0, `eventLogin day ${d.day} fragment amount must be > 0`);
+      return sum + f.amount;
+    }, 0);
+    const total =
+      (r.tokens ?? 0) +
+      (r.gold ?? 0) +
+      (r.expMaterial ?? 0) +
+      (r.gem ?? 0) +
+      (r.gearMaterial ?? 0) +
+      (r.gachaTicket ?? 0) +
+      (r.legendTicket ?? 0) +
+      fragSum;
+    assert(total > 0, `eventLogin day ${d.day} must have at least one positive reward`);
+  });
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -454,6 +490,7 @@ export function loadGameData(): GameDataBundle {
   const eventTower = eventTowerJson as EventTowerConfigData;
   const eventShop = eventShopJson as EventShopConfigData;
   const eventMissions = eventMissionsJson as EventMissionsConfigData;
+  const eventLogin = eventLoginJson as EventLoginConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -471,6 +508,7 @@ export function loadGameData(): GameDataBundle {
   validateEventTower(eventTower, events, heroIds);
   validateEventShop(eventShop, events, heroIds);
   validateEventMissions(eventMissions, events);
+  validateEventLogin(eventLogin, events, heroIds);
 
   cachedBundle = {
     elements,
@@ -489,6 +527,7 @@ export function loadGameData(): GameDataBundle {
     eventTower,
     eventShop,
     eventMissions,
+    eventLogin,
   };
   return cachedBundle;
 }
