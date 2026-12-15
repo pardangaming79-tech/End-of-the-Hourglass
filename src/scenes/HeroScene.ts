@@ -912,26 +912,14 @@ export class HeroScene extends Phaser.Scene {
       root.add(hit);
     });
 
-    // --- Bottom Action Buttons ---
-    const slotLabel =
-      this.selectedSlot < 2 ? `Depan ${this.selectedSlot + 1}` : `Belakang ${this.selectedSlot - 1}`;
-    createRpgButton(this, 764, 548, 160, 48, `Pasang: ${slotLabel}`, {
-      variant: 'primary',
-      fontSize: '13px',
-      radius: 24,
-      container: root,
-      onClick: () => {
-        this.assignHeroToSelectedSlot(def.id);
-      },
-    });
-
+    // --- Bottom Action Buttons (Upgrade +1 & Upgrade Max) ---
     const isMax = owned.level >= maxLv;
     const canAfford = !isMax && this.saveData.currencies.gold >= cost.gold;
     const upgLabel = isMax
       ? 'Max Level'
       : `Upgrade (${cost.gold.toLocaleString('id-ID')})`;
 
-    createRpgButton(this, 935, 548, 160, 48, upgLabel, {
+    createRpgButton(this, 845, 548, 172, 48, upgLabel, {
       variant: canAfford ? 'success' : 'neutral',
       disabled: isMax,
       fontSize: '13px',
@@ -957,7 +945,7 @@ export class HeroScene extends Phaser.Scene {
         ? `Max +${maxPlan.levelsGained} Lv`
         : 'Upgrade Max';
 
-    createRpgButton(this, 1106, 548, 160, 48, maxLabel, {
+    createRpgButton(this, 1025, 548, 172, 48, maxLabel, {
       variant: canAffordMax ? 'gold' : 'neutral',
       disabled: !canAffordMax,
       fontSize: '13px',
@@ -1157,13 +1145,20 @@ export class HeroScene extends Phaser.Scene {
         container: root,
       });
 
-      const dotGfx = this.add.graphics();
-      dotGfx.fillStyle(elColor, 1);
-      dotGfx.fillCircle(sc.x - 98, sc.y, 12);
-      if (heroDef) {
-        drawElementalCrest(dotGfx, heroDef.element, sc.x - 98, sc.y, 7, 0xffffff);
+      const heroKey = heroDef ? `hero-${heroDef.id}` : '';
+      if (heroDef && this.textures.exists(heroKey)) {
+        const img = this.add.image(sc.x - 98, sc.y, heroKey);
+        img.setScale(34 / img.frame.height);
+        root.add(img);
+      } else {
+        const dotGfx = this.add.graphics();
+        dotGfx.fillStyle(elColor, 1);
+        dotGfx.fillCircle(sc.x - 98, sc.y, 12);
+        if (heroDef) {
+          drawElementalCrest(dotGfx, heroDef.element, sc.x - 98, sc.y, 7, 0xffffff);
+        }
+        root.add(dotGfx);
       }
-      root.add(dotGfx);
 
       root.add(
         this.add
@@ -1187,7 +1182,8 @@ export class HeroScene extends Phaser.Scene {
 
       const hit = this.add
         .rectangle(sc.x, sc.y, 240, 44, 0x000000, 0)
-        .setInteractive({ useHandCursor: true });
+        .setInteractive({ useHandCursor: true, dropZone: true });
+      hit.setData('formationSlot', sc.slot);
       hit.on('pointerdown', () => {
         this.selectedSlot = sc.slot;
         if (assignedHeroId) {
@@ -1355,13 +1351,20 @@ export class HeroScene extends Phaser.Scene {
         container: root,
       });
 
-      const crestGfx = this.add.graphics();
-      crestGfx.fillStyle(elColor, 0.25);
-      crestGfx.fillCircle(x - 58, y, 16);
-      crestGfx.lineStyle(1.5, elColor, 0.9);
-      crestGfx.strokeCircle(x - 58, y, 16);
-      drawElementalCrest(crestGfx, def.element, x - 58, y, 9, elColor);
-      root.add(crestGfx);
+      const heroKey = `hero-${def.id}`;
+      if (this.textures.exists(heroKey)) {
+        const img = this.add.image(x - 58, y, heroKey);
+        img.setScale(44 / img.frame.height);
+        root.add(img);
+      } else {
+        const crestGfx = this.add.graphics();
+        crestGfx.fillStyle(elColor, 0.25);
+        crestGfx.fillCircle(x - 58, y, 16);
+        crestGfx.lineStyle(1.5, elColor, 0.9);
+        crestGfx.strokeCircle(x - 58, y, 16);
+        drawElementalCrest(crestGfx, def.element, x - 58, y, 9, elColor);
+        root.add(crestGfx);
+      }
 
       root.add(
         this.add
@@ -1413,11 +1416,98 @@ export class HeroScene extends Phaser.Scene {
       const hit = this.add
         .rectangle(x, y, cardW, cardH, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
-      hit.on('pointerdown', () => {
-        this.selectedHeroId = def.id;
-        this.rebuildUI();
+      hit.setData('dragHero', { id: def.id, nama: def.nama, key: heroKey });
+      this.input.setDraggable(hit);
+      let wasDragged = false;
+      hit.on('dragstart', () => {
+        wasDragged = true;
+      });
+      hit.on('pointerup', () => {
+        if (!wasDragged) {
+          this.selectedHeroId = def.id;
+          this.rebuildUI();
+        }
+        wasDragged = false;
       });
       root.add(hit);
+    });
+
+    // Drag-and-drop hero cards directly onto Team Formation slots
+    this.input.off('dragstart');
+    this.input.off('drag');
+    this.input.off('drop');
+    this.input.off('dragend');
+    this.input.dragDistanceThreshold = 8;
+
+    let dragGhost: Phaser.GameObjects.Container | undefined;
+    this.input.on(
+      'dragstart',
+      (
+        pointer: Phaser.Input.Pointer,
+        gameObject: Phaser.GameObjects.GameObject,
+      ) => {
+        const info = gameObject.getData('dragHero') as
+          | { id: string; nama: string; key: string }
+          | undefined;
+        if (!info) return;
+        dragGhost?.destroy();
+        dragGhost = this.add.container(pointer.x, pointer.y).setDepth(150);
+        const bg = drawRpgPanel(this, 0, 0, 128, 52, {
+          fill: 0x1e293b,
+          borderColor: 0xffd166,
+          borderWidth: 2,
+          radius: 10,
+          shadow: true,
+        });
+        dragGhost.add(bg);
+        if (this.textures.exists(info.key)) {
+          const img = this.add.image(-38, 0, info.key);
+          img.setScale(42 / img.frame.height);
+          dragGhost.add(img);
+        }
+        dragGhost.add(
+          this.add
+            .text(-14, 0, info.nama, {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '13px',
+              fontStyle: 'bold',
+              color: '#ffd166',
+            })
+            .setOrigin(0, 0.5),
+        );
+      },
+    );
+
+    this.input.on('drag', (pointer: Phaser.Input.Pointer) => {
+      if (dragGhost) {
+        dragGhost.setPosition(pointer.x, pointer.y);
+      }
+    });
+
+    this.input.on(
+      'drop',
+      (
+        _pointer: Phaser.Input.Pointer,
+        gameObject: Phaser.GameObjects.GameObject,
+        dropZone: Phaser.GameObjects.GameObject,
+      ) => {
+        const info = gameObject.getData('dragHero') as
+          | { id: string; nama: string; key: string }
+          | undefined;
+        const slot = dropZone.getData('formationSlot') as number | undefined;
+        dragGhost?.destroy();
+        dragGhost = undefined;
+        if (!info || slot === undefined) return;
+        this.selectedSlot = slot;
+        this.selectedHeroId = info.id;
+        this.assignHeroToSlot(info.id, slot);
+        this.showToast(`${info.nama} dipasang ke formasi!`);
+      },
+    );
+
+    this.input.on('dragend', () => {
+      dragGhost?.destroy();
+      dragGhost = undefined;
     });
 
     if (totalPages > 1) {
@@ -1459,19 +1549,23 @@ export class HeroScene extends Phaser.Scene {
   // EXISTING FORMATION & TOAST LOGIC
   // ---------------------------------------------------------------------------
   private assignHeroToSelectedSlot(heroId: string): void {
+    this.assignHeroToSlot(heroId, this.selectedSlot);
+  }
+
+  private assignHeroToSlot(heroId: string, targetSlot: number): void {
     const existingForHero = this.saveData.formation.find((f) => f.heroId === heroId);
     const existingAtTarget = this.saveData.formation.find(
-      (f) => f.slot === this.selectedSlot,
+      (f) => f.slot === targetSlot,
     );
 
     let nextFormation = this.saveData.formation.filter(
-      (f) => f.slot !== this.selectedSlot && f.heroId !== heroId,
+      (f) => f.slot !== targetSlot && f.heroId !== heroId,
     );
 
-    nextFormation.push({ heroId, slot: this.selectedSlot });
+    nextFormation.push({ heroId, slot: targetSlot });
 
     // Swap if hero was in another slot and target slot had a hero
-    if (existingForHero && existingAtTarget && existingForHero.slot !== this.selectedSlot) {
+    if (existingForHero && existingAtTarget && existingForHero.slot !== targetSlot) {
       nextFormation.push({
         heroId: existingAtTarget.heroId,
         slot: existingForHero.slot,

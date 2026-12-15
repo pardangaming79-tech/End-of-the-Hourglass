@@ -1,6 +1,7 @@
 import type { GameDataBundle, ShopItemTemplate } from '../data/types';
 import type { DailyShopItemSave, SaveData } from '../save/saveManager';
 import { addPlayerExp } from './powerCalculator';
+import { trackQuestProgress } from './questSystem';
 
 export function getLocalDateKey(now: number = Date.now()): string {
   const d = new Date(now);
@@ -203,7 +204,11 @@ export function buyDailyShopItem(
     },
   };
 
-  return { ok: true, save: nextSave, message: `Berhasil mendapatkan ${item.nama}!` };
+  return {
+    ok: true,
+    save: trackQuestProgress(nextSave, 'shop_buy', 1, now),
+    message: `Berhasil mendapatkan ${item.nama}!`,
+  };
 }
 
 export function refreshDailyShopManual(
@@ -295,5 +300,9 @@ export function buyRegularShopItem(
     };
   }
 
-  return { ok: true, save: nextSave, message: `Berhasil membeli ${item.nama}!` };
+  return {
+    ok: true,
+    save: trackQuestProgress(nextSave, 'shop_buy', 1),
+    message: `Berhasil membeli ${item.nama}!`,
+  };
 }

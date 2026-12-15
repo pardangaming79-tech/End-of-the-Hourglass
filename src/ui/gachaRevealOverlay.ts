@@ -183,14 +183,22 @@ export function showGachaRevealOverlay(
       radius: 12,
       corners: true,
     });
-    const avatar = drawRpgPanel(scene, 0, -34, 54, 54, {
-      fill: elColor,
-      shadeColor: 0x000000,
-      borderColor: 0xe2e8f0,
-      borderWidth: 2,
-      radius: 10,
-      shadow: false,
-    });
+    const heroKey = `hero-${item.hero.id}`;
+    let avatar: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
+    if (scene.textures.exists(heroKey)) {
+      const img = scene.add.image(0, -34, heroKey);
+      img.setScale(68 / img.frame.height);
+      avatar = img;
+    } else {
+      avatar = drawRpgPanel(scene, 0, -34, 54, 54, {
+        fill: elColor,
+        shadeColor: 0x000000,
+        borderColor: 0xe2e8f0,
+        borderWidth: 2,
+        radius: 10,
+        shadow: false,
+      });
+    }
     const nameTxt = scene.add
       .text(0, 12, item.hero.nama, {
         fontFamily: 'system-ui, sans-serif',
