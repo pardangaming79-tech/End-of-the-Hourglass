@@ -34,11 +34,22 @@ import {
 interface UnitVisual {
   container: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Rectangle;
+  visualNode: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Rectangle;
+  visualBaseScale: number;
+  visualBaseY: number;
+  sprite?: Phaser.GameObjects.Sprite;
+  heroId: string;
   hpFill: Phaser.GameObjects.Rectangle;
+  shieldFill?: Phaser.GameObjects.Rectangle;
   manaFill: Phaser.GameObjects.Rectangle;
+  readyRing?: Phaser.GameObjects.Ellipse;
   counterArrow?: Phaser.GameObjects.Text;
+  actionTimer?: Phaser.Time.TimerEvent;
+  koPlayed?: boolean;
   baseX: number;
   baseY: number;
+  anchorX: number;
+  anchorY: number;
 }
 
 interface PortraitVisual {
@@ -46,6 +57,7 @@ interface PortraitVisual {
   border: Phaser.GameObjects.Rectangle;
   readyGlow: Phaser.GameObjects.Rectangle;
   hpFill: Phaser.GameObjects.Rectangle;
+  shieldFill?: Phaser.GameObjects.Rectangle;
   manaFill: Phaser.GameObjects.Rectangle;
   ultBadge: Phaser.GameObjects.Text;
   blinkTween?: Phaser.Tweens.Tween;
@@ -76,6 +88,7 @@ export class BattleScene extends Phaser.Scene {
 
   private speedIndex = 0;
   private isPaused = false;
+  private battleStarted = false;
   private endOverlayShown = false;
   private endModalContainer?: Phaser.GameObjects.Container;
 
@@ -97,6 +110,7 @@ export class BattleScene extends Phaser.Scene {
     this.portraitVisuals.clear();
     this.speedIndex = 0;
     this.isPaused = false;
+    this.battleStarted = false;
     this.endOverlayShown = false;
     this.endModalContainer = undefined;
     this.activeStage = undefined;
@@ -155,15 +169,16 @@ export class BattleScene extends Phaser.Scene {
     this.renderArenaUnits();
     this.renderPortraitPanel();
     this.syncAllVisuals();
+    this.playBattleIntro();
   }
 
   update(_time: number, delta: number): void {
-    if (this.isPaused || this.engine.getStatus() !== 'ongoing') {
+    if (!this.battleStarted || this.isPaused || this.engine.getStatus() !== 'ongoing') {
       return;
     }
 
     const speedMult = SPEED_OPTIONS[this.speedIndex];
-    const dtSeconds = (delta / 1000) * speedMult;
+    const dtSeconds = (delta / 1000) * speedMult * 0.72;
     const events = this.engine.step(dtSeconds);
 
     if (events.length > 0) {
@@ -314,9 +329,42 @@ export class BattleScene extends Phaser.Scene {
       const elColor = this.elementColorMap.get(unit.element) ?? 0x8899aa;
       const container = this.add.container(x, y);
 
-      const body = this.add
-        .rectangle(0, 0, 56, 56, elColor)
-        .setStrokeStyle(2.5, unit.side === 'player' ? 0xffffff : 0x111827);
+      const heroKey = `hero-${unit.heroId}`;
+      const idleAnimKey = `hero-${unit.heroId}-idle`;
+      const hasAnimSprite = this.anims.exists(idleAnimKey);
+      const hasPortrait = hasAnimSprite || this.textures.exists(heroKey);
+
+      const body = hasPortrait
+        ? this.add.rectangle(0, 0, 56, 56, elColor, 0)
+        : this.add
+            .rectangle(0, 0, 56, 56, elColor)
+            .setStrokeStyle(2.5, unit.side === 'player' ? 0xffffff : 0x111827);
+
+      let portrait: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | undefined;
+      let animSprite: Phaser.GameObjects.Sprite | undefined;
+      let visualBaseScale = 1;
+      let visualBaseY = 0;
+      if (hasAnimSprite) {
+        animSprite = this.add.sprite(0, 32, idleAnimKey).setOrigin(0.5, 0.85);
+        animSprite.play(idleAnimKey);
+        visualBaseScale = 84 / animSprite.frame.height;
+        visualBaseY = 32;
+        animSprite.setScale(visualBaseScale);
+        if (unit.side === 'enemy') {
+          animSprite.setFlipX(true);
+        }
+        portrait = animSprite;
+      } else if (hasPortrait) {
+        const img = this.add.image(0, 32, heroKey).setOrigin(0.5, 0.85);
+        visualBaseScale = 80 / img.frame.height;
+        visualBaseY = 32;
+        img.setScale(visualBaseScale);
+        if (unit.side === 'enemy') {
+          img.setFlipX(true);
+        }
+        portrait = img;
+      }
+      const visualNode = portrait ?? body;
 
       const roleTag = this.add
         .text(0, 0, unit.role.slice(0, 3).toUpperCase(), {
@@ -325,10 +373,11 @@ export class BattleScene extends Phaser.Scene {
           fontStyle: 'bold',
           color: '#0b101c',
         })
-        .setOrigin(0.5);
+        .setOrigin(0.5)
+        .setVisible(!hasPortrait);
 
       const nameText = this.add
-        .text(0, 38, unit.nama, {
+        .text(0, hasPortrait ? 46 : 38, unit.nama, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: 'bold',
@@ -337,26 +386,41 @@ export class BattleScene extends Phaser.Scene {
         .setOrigin(0.5);
 
       const barW = 68;
-      const hpBg = this.add.rectangle(0, -42, barW, 8, 0x0f172a).setOrigin(0.5);
+      const barY = hasPortrait ? -50 : -42;
+      const hpBg = this.add.rectangle(0, barY, barW, 8, 0x0f172a).setOrigin(0.5);
       const hpFill = this.add
-        .rectangle(-barW / 2, -42, barW, 8, unit.side === 'player' ? 0x06d6a0 : 0xef476f)
+        .rectangle(-barW / 2, barY, barW, 8, unit.side === 'player' ? 0x06d6a0 : 0xef476f)
         .setOrigin(0, 0.5);
-
-      const manaBg = this.add
-        .rectangle(0, -34, barW, 4, 0x0f172a)
-        .setStrokeStyle(0.5, 0x334155)
-        .setOrigin(0.5);
-      const manaFill = this.add
-        .rectangle(-barW / 2, -34, barW, 4, 0x38bdf8)
+      const shieldFill = this.add
+        .rectangle(-barW / 2, barY - 4, barW, 3, 0xfbbf24)
         .setOrigin(0, 0.5)
         .setScale(0, 1);
 
+      const manaBg = this.add
+        .rectangle(0, barY + 8, barW, 4, 0x0f172a)
+        .setStrokeStyle(0.5, 0x334155)
+        .setOrigin(0.5);
+      const manaFill = this.add
+        .rectangle(-barW / 2, barY + 8, barW, 4, 0x38bdf8)
+        .setOrigin(0, 0.5)
+        .setScale(0, 1);
+
+      const shadow = this.add.ellipse(0, 38, 56, 14, 0x000000, 0.35);
+      const readyRing = this.add
+        .ellipse(0, 38, 66, 18, 0xffd166, 0.14)
+        .setStrokeStyle(2, 0xffd166, 0.9)
+        .setVisible(false);
+
       const children: Phaser.GameObjects.GameObject[] = [
+        shadow,
+        readyRing,
         body,
+        ...(portrait ? [portrait] : []),
         roleTag,
         nameText,
         hpBg,
         hpFill,
+        shieldFill,
         manaBg,
         manaFill,
       ];
@@ -374,15 +438,27 @@ export class BattleScene extends Phaser.Scene {
         children.push(counterArrow);
       }
 
+      container.setDepth(10);
       container.add(children);
       this.unitVisuals.set(unit.instanceId, {
         container,
         body,
+        visualNode,
+        visualBaseScale,
+        visualBaseY,
+        sprite: animSprite,
+        heroId: unit.heroId,
         hpFill,
+        shieldFill,
         manaFill,
+        readyRing,
         counterArrow,
+        actionTimer: undefined,
+        koPlayed: false,
         baseX: x,
         baseY: y,
+        anchorX: x,
+        anchorY: y,
       });
     }
   }
@@ -418,9 +494,16 @@ export class BattleScene extends Phaser.Scene {
         .setStrokeStyle(2, 0x3b4d75)
         .setInteractive({ useHandCursor: true });
 
-      const avatar = this.add
-        .rectangle(-62, -6, 44, 44, elColor)
-        .setStrokeStyle(2, 0xffffff);
+      const heroKey = `hero-${unit.heroId}`;
+      let avatar: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
+      if (this.textures.exists(heroKey)) {
+        avatar = this.add.image(-62, -6, heroKey);
+        avatar.setScale(48 / avatar.frame.height);
+      } else {
+        avatar = this.add
+          .rectangle(-62, -6, 44, 44, elColor)
+          .setStrokeStyle(2, 0xffffff);
+      }
 
       const nameLabel = this.add
         .text(-30, -24, unit.nama, {
@@ -462,7 +545,7 @@ export class BattleScene extends Phaser.Scene {
         .setScale(0, 1);
 
       border.on('pointerdown', () => {
-        if (this.isPaused || this.engine.getStatus() !== 'ongoing') {
+        if (!this.battleStarted || this.isPaused || this.engine.getStatus() !== 'ongoing') {
           return;
         }
         const events = this.engine.triggerUltimate(unit.instanceId);
@@ -498,19 +581,150 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handleBattleEvents(events: BattleEvent[]): void {
+    const unitMap = new Map(this.engine.getUnits().map((u) => [u.instanceId, u]));
+    const ultCastDone = new Set<string>();
+
     for (const evt of events) {
       if (evt.type === 'attack') {
+        const attacker = unitMap.get(evt.attackerId);
         const attackerVis = this.unitVisuals.get(evt.attackerId);
         const targetVis = this.unitVisuals.get(evt.targetId);
-        if (attackerVis) {
-          const offsetX = attackerVis.baseX < GAME_WIDTH / 2 ? 14 : -14;
-          this.tweens.add({
-            targets: attackerVis.container,
-            x: attackerVis.baseX + offsetX,
-            duration: 70,
-            yoyo: true,
-          });
+        const elColor = attacker
+          ? (this.elementColorMap.get(attacker.element) ?? 0xffd166)
+          : 0xffd166;
+
+        const isMeleeDasher =
+          attacker?.role === 'warden' ||
+          attacker?.role === 'vanguard' ||
+          attacker?.role === 'reaper';
+        const isReaper = attacker?.role === 'reaper';
+        const speedFactor = 1 / Math.min(2.2, SPEED_OPTIONS[this.speedIndex]);
+        let dashInMs = 0;
+        if (isMeleeDasher && attackerVis && targetVis) {
+          const { x: strikeX, y: strikeY } = this.resolveEngagePosition(
+            evt.attackerId,
+            attackerVis,
+            targetVis,
+            Boolean(isReaper),
+          );
+          const dist = Math.hypot(
+            strikeX - attackerVis.container.x,
+            strikeY - attackerVis.container.y,
+          );
+          dashInMs = !isReaper && dist < 14 ? 0 : Math.round((isReaper ? 220 : 340) * speedFactor);
         }
+
+        if (evt.isUltimate) {
+          if (attackerVis && attacker && !ultCastDone.has(evt.attackerId)) {
+            ultCastDone.add(evt.attackerId);
+            this.playUnitAnimation(attackerVis, 'ultimate');
+            this.playUltimateCasterFx(
+              attackerVis,
+              attacker.nama,
+              attacker.ultimateName,
+              elColor,
+              attacker.role === 'warden',
+            );
+            if (evt.shieldGranted && evt.shieldGranted > 0) {
+              this.spawnFloatingText(
+                attackerVis.anchorX,
+                attackerVis.anchorY - 62,
+                `+SHIELD ${evt.shieldGranted}  +DEF`,
+                '#fbbf24',
+                '13px',
+              );
+            }
+            if (isMeleeDasher && targetVis) {
+              this.dashUnitToTarget(
+                evt.attackerId,
+                attackerVis,
+                targetVis,
+                true,
+                isReaper,
+                elColor,
+                speedFactor,
+              );
+            }
+          }
+          if (targetVis) {
+            this.time.delayedCall(dashInMs, () => {
+              if (this.scene.isActive()) {
+                this.playUltimateImpactFx(targetVis, elColor);
+              }
+            });
+          }
+        } else {
+          if (attackerVis && targetVis && isMeleeDasher) {
+            this.dashUnitToTarget(
+              evt.attackerId,
+              attackerVis,
+              targetVis,
+              false,
+              isReaper,
+              elColor,
+              speedFactor,
+            );
+            if (!attackerVis.sprite) {
+              this.time.delayedCall(dashInMs, () => {
+                if (!this.scene.isActive()) return;
+                const dir = attackerVis.baseX < GAME_WIDTH / 2 ? 1 : -1;
+                this.playWeaponSwingFx(
+                  targetVis.anchorX - dir * 34,
+                  targetVis.anchorY - 4,
+                  dir,
+                  elColor,
+                  false,
+                );
+              });
+            }
+          } else if (attackerVis) {
+            this.playUnitAnimation(attackerVis, 'attack');
+            const dir = attackerVis.baseX < GAME_WIDTH / 2 ? 1 : -1;
+            attackerVis.actionTimer?.remove(false);
+            this.tweens.killTweensOf(attackerVis.container);
+            attackerVis.container
+              .setPosition(attackerVis.baseX, attackerVis.baseY)
+              .setScale(1)
+              .setAngle(0);
+            this.tweens.add({
+              targets: attackerVis.container,
+              x: attackerVis.baseX + dir * 16,
+              scale: 1.05,
+              duration: Math.round(170 * speedFactor),
+              yoyo: true,
+              ease: 'Sine.easeInOut',
+              onComplete: () => {
+                if (attackerVis.container.scene) {
+                  this.startIdleMotion(attackerVis, 0);
+                }
+              },
+            });
+            if (!attackerVis.sprite) {
+              this.playWeaponSwingFx(
+                attackerVis.baseX + dir * 18,
+                attackerVis.baseY - 4,
+                dir,
+                elColor,
+                attacker?.role === 'support' || attacker?.role === 'deadeye',
+              );
+            }
+          }
+
+          if (attackerVis && targetVis && attacker) {
+            const isRanged = attacker.role === 'deadeye' || attacker.role === 'support';
+            this.time.delayedCall(dashInMs, () => {
+              if (!this.scene.isActive()) return;
+              this.playBasicAttackFx(
+                attackerVis.baseX,
+                attackerVis.baseY,
+                targetVis,
+                elColor,
+                isRanged,
+              );
+            });
+          }
+        }
+
         if (targetVis) {
           const color = evt.isUltimate
             ? '#ffd166'
@@ -519,25 +733,691 @@ export class BattleScene extends Phaser.Scene {
               : evt.relation === 'disadvantage'
                 ? '#ef476f'
                 : '#ffffff';
-          this.spawnFloatingText(
-            targetVis.baseX,
-            targetVis.baseY - 45,
-            `${evt.isUltimate ? 'ULT ' : ''}-${evt.damage}`,
-            color,
-          );
+          this.time.delayedCall(dashInMs, () => {
+            if (!this.scene.isActive()) return;
+            this.spawnFloatingText(
+              targetVis.anchorX,
+              targetVis.anchorY - (evt.isUltimate ? 56 : 45),
+              `${evt.isUltimate ? 'ULT ' : ''}-${evt.damage}`,
+              color,
+              evt.isUltimate ? '18px' : '14px',
+            );
+          });
         }
       } else if (evt.type === 'heal') {
         const targetVis = this.unitVisuals.get(evt.targetId);
         if (targetVis) {
+          this.playHealFx(targetVis.anchorX, targetVis.anchorY);
           this.spawnFloatingText(
-            targetVis.baseX,
-            targetVis.baseY - 45,
+            targetVis.anchorX,
+            targetVis.anchorY - 45,
             `+${evt.amount}`,
             '#4ade80',
+            '15px',
           );
         }
       }
     }
+  }
+
+  /**
+   * Animates a sword/staff swing arc right in front of the attacking hero.
+   */
+  private playWeaponSwingFx(
+    x: number,
+    y: number,
+    dir: number,
+    elColor: number,
+    isStaffOrBow: boolean,
+  ): void {
+    const swing = this.add.container(x, y).setDepth(41);
+    const gfx = this.add.graphics();
+    if (isStaffOrBow) {
+      // Staff / bow forward thrust & glowing crescent
+      gfx.lineStyle(4, elColor, 0.95);
+      gfx.lineBetween(0, 14, dir * 22, -26);
+      gfx.fillStyle(0xffffff, 0.9);
+      gfx.fillCircle(dir * 22, -26, 5);
+    } else {
+      // Sword / scythe sweeping slash arc
+      gfx.lineStyle(5, 0xffffff, 0.95);
+      gfx.lineBetween(0, 12, dir * 34, -28);
+      gfx.lineStyle(8, elColor, 0.65);
+      gfx.beginPath();
+      gfx.arc(0, 0, 36, dir > 0 ? -1.1 : 2.0, dir > 0 ? 0.9 : 4.2, false);
+      gfx.strokePath();
+    }
+    swing.add(gfx);
+    swing.setAngle(dir * -45);
+
+    this.tweens.add({
+      targets: swing,
+      angle: dir * 55,
+      alpha: 0,
+      duration: 180,
+      ease: 'Cubic.easeOut',
+      onComplete: () => swing.destroy(),
+    });
+  }
+
+  private playBasicAttackFx(
+    fromX: number,
+    fromY: number,
+    targetVis: UnitVisual,
+    elColor: number,
+    isRanged: boolean,
+  ): void {
+    const tx = targetVis.anchorX;
+    const ty = targetVis.anchorY;
+
+    const triggerHit = (): void => {
+      if (!targetVis.container.scene) return;
+      const knockDir = tx > GAME_WIDTH / 2 ? 1 : -1;
+      this.tweens.add({
+        targets: targetVis.container,
+        x: tx + knockDir * 7,
+        duration: 65,
+        yoyo: true,
+        ease: 'Sine.easeOut',
+      });
+      this.playHitReaction(targetVis, knockDir);
+
+      // Slash arc or impact ring
+      const fx = this.add.graphics().setDepth(40);
+      if (!isRanged) {
+        fx.lineStyle(4, elColor, 0.95);
+        fx.lineBetween(tx - 24, ty - 24, tx + 24, ty + 24);
+        fx.lineStyle(2, 0xffffff, 0.9);
+        fx.lineBetween(tx - 20, ty - 20, tx + 20, ty + 20);
+      } else {
+        fx.lineStyle(3, elColor, 0.9);
+        fx.strokeCircle(tx, ty, 18);
+      }
+      this.tweens.add({
+        targets: fx,
+        alpha: 0,
+        scale: 1.35,
+        duration: 160,
+        onComplete: () => fx.destroy(),
+      });
+    };
+
+    if (isRanged) {
+      const bolt = this.add
+        .circle(fromX, fromY - 6, 7, elColor)
+        .setStrokeStyle(2, 0xffffff)
+        .setDepth(40);
+      this.tweens.add({
+        targets: bolt,
+        x: tx,
+        y: ty,
+        duration: 180,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          bolt.destroy();
+          triggerHit();
+        },
+      });
+    } else {
+      triggerHit();
+    }
+  }
+
+  private resolveEngagePosition(
+    attackerId: string,
+    attackerVis: UnitVisual,
+    targetVis: UnitVisual,
+    isReaper: boolean,
+  ): { x: number; y: number } {
+    const isPlayer = attackerVis.baseX < GAME_WIDTH / 2;
+    const dir = isPlayer ? 1 : -1;
+
+    if (isReaper) {
+      return {
+        x: targetVis.anchorX - dir * 72,
+        y: targetVis.anchorY,
+      };
+    }
+
+    // Clamp melee frontliners to their side of the center clash line so opposing teams never overlap
+    const rawX = targetVis.anchorX - dir * 108;
+    const clashBoundX = isPlayer ? GAME_WIDTH / 2 - 64 : GAME_WIDTH / 2 + 64;
+    const clampedX = isPlayer ? Math.min(rawX, clashBoundX) : Math.max(rawX, clashBoundX);
+    const baseTargetY = targetVis.anchorY;
+
+    // Avoid overlapping with any other alive unit's resting anchor
+    const isFree = (cx: number, cy: number): boolean => {
+      for (const u of this.engine.getUnits()) {
+        if (u.instanceId === attackerId || !u.isAlive) continue;
+        const other = this.unitVisuals.get(u.instanceId);
+        if (!other) continue;
+        if (Math.abs(other.anchorX - cx) < 82 && Math.abs(other.anchorY - cy) < 86) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const candidates: Array<{ x: number; y: number }> = [
+      { x: clampedX, y: baseTargetY },
+      { x: clampedX, y: attackerVis.baseY },
+      { x: clampedX, y: Math.max(205, baseTargetY - 96) },
+      { x: clampedX, y: Math.min(445, baseTargetY + 96) },
+      { x: clampedX - dir * 88, y: baseTargetY },
+      { x: clampedX - dir * 88, y: attackerVis.baseY },
+    ];
+
+    for (const c of candidates) {
+      if (isFree(c.x, c.y)) {
+        return c;
+      }
+    }
+    return { x: clampedX - dir * 88, y: attackerVis.baseY };
+  }
+
+  private dashUnitToTarget(
+    attackerId: string,
+    attackerVis: UnitVisual,
+    targetVis: UnitVisual,
+    isUltimate: boolean,
+    isReaper: boolean,
+    elColor: number,
+    speedFactor: number,
+  ): void {
+    attackerVis.actionTimer?.remove(false);
+    this.tweens.killTweensOf(attackerVis.container);
+    attackerVis.container.setDepth(25).setAngle(0).setScale(1);
+
+    const dir = attackerVis.baseX < GAME_WIDTH / 2 ? 1 : -1;
+    const { x: strikeX, y: strikeY } = this.resolveEngagePosition(
+      attackerId,
+      attackerVis,
+      targetVis,
+      isReaper,
+    );
+    const startX = attackerVis.container.x;
+    const startY = attackerVis.container.y;
+    const dist = Math.hypot(strikeX - startX, strikeY - startY);
+
+    // Warden & Vanguard stay at the frontline after advancing; only Reaper returns to base
+    if (!isReaper) {
+      attackerVis.anchorX = strikeX;
+      attackerVis.anchorY = strikeY;
+    }
+
+    const dashInMs = !isReaper && dist < 14 ? 0 : Math.round((isReaper ? 220 : 340) * speedFactor);
+    const holdMs = Math.round((isUltimate ? 640 : 420) * speedFactor);
+    const dashBackMs = Math.round(280 * speedFactor);
+
+    // Already engaged right in front of the target (Warden/Vanguard): smooth local strike
+    if (dashInMs === 0) {
+      if (!isUltimate) {
+        this.playUnitAnimation(attackerVis, 'attack');
+      }
+      this.tweens.add({
+        targets: attackerVis.container,
+        x: strikeX + dir * (isUltimate ? 14 : 12),
+        scaleX: isUltimate ? 1.08 : 1.03,
+        scaleY: isUltimate ? 0.96 : 0.98,
+        duration: Math.round((isUltimate ? 320 : 210) * speedFactor),
+        yoyo: true,
+        ease: 'Sine.easeInOut',
+        onComplete: () => {
+          if (attackerVis.container.scene) {
+            attackerVis.container.setDepth(10);
+            this.startIdleMotion(attackerVis, 0);
+          }
+        },
+      });
+      return;
+    }
+
+    // Reaper: fast assassin dash with trail & return
+    if (isReaper) {
+      if (!isUltimate) {
+        this.playUnitAnimation(attackerVis, 'attack');
+      }
+      const trail = this.add
+        .ellipse(startX, startY + 8, 52, 22, elColor, 0.38)
+        .setDepth(9);
+      this.tweens.add({
+        targets: trail,
+        x: strikeX,
+        y: strikeY + 8,
+        alpha: 0,
+        scaleX: 1.5,
+        duration: dashInMs + 60,
+        ease: 'Cubic.easeOut',
+        onComplete: () => trail.destroy(),
+      });
+
+      this.tweens.add({
+        targets: attackerVis.container,
+        x: strikeX,
+        y: strikeY,
+        scale: isUltimate ? 1.12 : 1.05,
+        duration: dashInMs,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          if (!attackerVis.container.scene) return;
+          attackerVis.actionTimer = this.time.delayedCall(holdMs, () => {
+            if (!attackerVis.container.scene) return;
+            this.tweens.add({
+              targets: attackerVis.container,
+              x: attackerVis.baseX,
+              y: attackerVis.baseY,
+              scale: 1,
+              duration: dashBackMs,
+              ease: 'Cubic.easeInOut',
+              onComplete: () => {
+                if (attackerVis.container.scene) {
+                  attackerVis.container.setDepth(10);
+                  this.startIdleMotion(attackerVis, 0);
+                }
+              },
+            });
+          });
+        },
+      });
+      return;
+    }
+
+    // Warden & Vanguard: natural stepping walk to the frontline, then plant feet & strike
+    this.playWalkMotion(attackerVis, startX, startY, strikeX, strikeY, dashInMs, dir, () => {
+      if (!attackerVis.container.scene) return;
+      if (!isUltimate) {
+        this.playUnitAnimation(attackerVis, 'attack');
+      }
+      attackerVis.actionTimer = this.time.delayedCall(holdMs, () => {
+        if (attackerVis.container.scene) {
+          attackerVis.container.setDepth(10);
+          this.startIdleMotion(attackerVis, 0);
+        }
+      });
+    });
+  }
+
+  private playWalkMotion(
+    vis: UnitVisual,
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    durationMs: number,
+    dir: number,
+    onArrive: () => void,
+  ): void {
+    const dist = Math.hypot(toX - fromX, toY - fromY);
+    const steps = Math.max(2, Math.min(4, Math.round(dist / 75)));
+    let lastStepIdx = -1;
+
+    this.playUnitAnimation(vis, 'walk');
+
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: durationMs,
+      ease: 'Sine.easeInOut',
+      onUpdate: (tw) => {
+        if (!vis.container.scene) return;
+        const t = tw.getValue() ?? 0;
+        const x = Phaser.Math.Linear(fromX, toX, t);
+        const baseLineY = Phaser.Math.Linear(fromY, toY, t);
+        const stepPhase = Math.abs(Math.sin(t * Math.PI * steps));
+        const lift = -7 * stepPhase;
+        const lean = dir * 3.5 * Math.sin(t * Math.PI);
+        const scaleY = 1 - 0.04 * (1 - stepPhase) * Math.sin(t * Math.PI);
+
+        vis.container.setPosition(x, baseLineY + lift).setAngle(lean).setScale(1, scaleY);
+
+        const stepIdx = Math.floor(t * steps);
+        if (stepIdx > lastStepIdx && t > 0.08 && t < 0.92) {
+          lastStepIdx = stepIdx;
+          this.spawnFootstepDust(x - dir * 8, baseLineY + 36, dir);
+        }
+      },
+      onComplete: () => {
+        if (!vis.container.scene) return;
+        vis.container.setPosition(toX, toY).setAngle(0).setScale(1);
+        this.playUnitAnimation(vis, 'idle');
+        onArrive();
+      },
+    });
+  }
+
+  private spawnFootstepDust(x: number, y: number, dir: number): void {
+    const puff = this.add.circle(x, y, 5, 0x94a3b8, 0.35).setDepth(8);
+    this.tweens.add({
+      targets: puff,
+      x: x - dir * 14,
+      y: y - 5,
+      scale: 1.7,
+      alpha: 0,
+      duration: 240,
+      ease: 'Quad.easeOut',
+      onComplete: () => puff.destroy(),
+    });
+  }
+
+  private playBattleIntro(): void {
+    const units = this.engine.getUnits();
+    units.forEach((unit, idx) => {
+      const vis = this.unitVisuals.get(unit.instanceId);
+      if (!vis) return;
+      const dir = unit.side === 'player' ? 1 : -1;
+      const startX = vis.baseX - dir * 165;
+      vis.container
+        .setPosition(startX, vis.baseY)
+        .setAlpha(0)
+        .setScale(0.95);
+
+      const delay = (idx % 4) * 65;
+      this.tweens.add({
+        targets: vis.container,
+        alpha: 1,
+        duration: 180,
+        delay,
+      });
+
+      this.time.delayedCall(delay, () => {
+        if (!vis.container.scene) return;
+        this.playWalkMotion(vis, startX, vis.baseY, vis.baseX, vis.baseY, 420, dir, () => {
+          if (vis.container.scene) {
+            this.startIdleMotion(vis, idx);
+          }
+        });
+      });
+    });
+
+    const banner = this.add
+      .text(GAME_WIDTH / 2, 330, 'BATTLE START!', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '34px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+        stroke: '#0b1020',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setDepth(65)
+      .setScale(1.3)
+      .setAlpha(0);
+
+    this.tweens.add({
+      targets: banner,
+      alpha: 1,
+      scale: 1,
+      duration: 220,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.time.delayedCall(260, () => {
+          if (!banner.scene) return;
+          this.tweens.add({
+            targets: banner,
+            alpha: 0,
+            scale: 0.92,
+            duration: 180,
+            onComplete: () => banner.destroy(),
+          });
+        });
+      },
+    });
+
+    this.time.delayedCall(620, () => {
+      this.battleStarted = true;
+      this.startAmbientElementMotes();
+    });
+  }
+
+  private startAmbientElementMotes(): void {
+    this.time.addEvent({
+      delay: 420,
+      loop: true,
+      callback: () => {
+        if (!this.scene.isActive() || this.isPaused || this.engine.getStatus() !== 'ongoing') {
+          return;
+        }
+        const alive = this.engine.getUnits().filter((u) => u.isAlive);
+        if (alive.length === 0) return;
+        const picked = alive[Math.floor(Math.random() * alive.length)];
+        const vis = this.unitVisuals.get(picked.instanceId);
+        if (!vis || !vis.container.scene) return;
+        const elColor = this.elementColorMap.get(picked.element) ?? 0xffd166;
+        const ox = (Math.random() - 0.5) * 44;
+        const mote = this.add
+          .circle(vis.anchorX + ox, vis.anchorY + 24, 2.6, elColor, 0.75)
+          .setDepth(12);
+        this.tweens.add({
+          targets: mote,
+          y: vis.anchorY - 26,
+          x: vis.anchorX + ox + (Math.random() - 0.5) * 14,
+          alpha: 0,
+          scale: 0.4,
+          duration: 900,
+          ease: 'Sine.easeOut',
+          onComplete: () => mote.destroy(),
+        });
+      },
+    });
+  }
+
+  private playHitReaction(targetVis: UnitVisual, knockDir: number): void {
+    const node = targetVis.visualNode;
+    if (!node || !node.scene) return;
+    if ('setTint' in node && typeof node.setTint === 'function') {
+      node.setTint(0xff9e9e);
+      this.time.delayedCall(95, () => {
+        if (node.scene && 'clearTint' in node && typeof node.clearTint === 'function') {
+          node.clearTint();
+        }
+      });
+    }
+    this.tweens.add({
+      targets: node,
+      angle: knockDir * 7,
+      scaleX: targetVis.visualBaseScale * 0.93,
+      scaleY: targetVis.visualBaseScale * 1.05,
+      duration: 85,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+    });
+  }
+
+  private startIdleMotion(vis: UnitVisual, staggerIndex: number): void {
+    this.tweens.killTweensOf(vis.container);
+    this.tweens.killTweensOf(vis.visualNode);
+    vis.container.setPosition(vis.anchorX, vis.anchorY).setScale(1).setAngle(0);
+    vis.visualNode
+      .setPosition(0, vis.visualBaseY)
+      .setScale(vis.visualBaseScale)
+      .setAngle(0);
+
+    const dir = vis.baseX < GAME_WIDTH / 2 ? 1 : -1;
+    const duration = (vis.sprite ? 1050 : 840) + (staggerIndex % 4) * 110;
+
+    // Animate the character body itself (keeping HP bar & name steady)
+    this.tweens.add({
+      targets: vis.visualNode,
+      scaleX: vis.visualBaseScale * 0.985,
+      scaleY: vis.visualBaseScale * 1.032,
+      angle: dir * 1.5,
+      duration,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  private playUnitAnimation(
+    vis: UnitVisual,
+    state: 'idle' | 'walk' | 'attack' | 'ultimate',
+  ): void {
+    if (!vis.sprite) return;
+    const animKey = `hero-${vis.heroId}-${state}`;
+    if (!this.anims.exists(animKey)) return;
+
+    vis.sprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
+    vis.sprite.play(animKey, state === 'idle' || state === 'walk');
+    const nextScale = 84 / vis.sprite.frame.height;
+    vis.visualBaseScale = nextScale;
+    vis.sprite.setScale(nextScale);
+
+    if (state === 'attack' || state === 'ultimate') {
+      vis.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+        if (vis.sprite && vis.sprite.scene) {
+          this.playUnitAnimation(vis, 'idle');
+        }
+      });
+    }
+  }
+
+  private playUltimateCasterFx(
+    casterVis: UnitVisual,
+    heroName: string,
+    ultimateName: string,
+    elColor: number,
+    isWarden: boolean = false,
+  ): void {
+    // Brief arena dim & camera shake
+    const dim = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x03060f, 0.34)
+      .setDepth(35);
+    this.tweens.add({
+      targets: dim,
+      alpha: 0,
+      duration: 380,
+      onComplete: () => dim.destroy(),
+    });
+    this.cameras.main.shake(170, 0.005);
+
+    // Caster scale surge + elemental shockwave ring
+    this.tweens.killTweensOf(casterVis.container);
+    casterVis.container.setPosition(casterVis.anchorX, casterVis.anchorY).setScale(1);
+    this.tweens.add({
+      targets: casterVis.container,
+      scale: 1.24,
+      duration: 140,
+      yoyo: true,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        if (casterVis.container.scene) {
+          this.startIdleMotion(casterVis, 0);
+        }
+      },
+    });
+
+    const ring = this.add
+      .circle(casterVis.anchorX, casterVis.anchorY, 16, elColor, 0.25)
+      .setStrokeStyle(4, 0xffd166, 0.95)
+      .setDepth(42);
+    this.tweens.add({
+      targets: ring,
+      scale: 2.8,
+      alpha: 0,
+      duration: 340,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+
+    if (isWarden) {
+      const dome = this.add
+        .circle(casterVis.anchorX, casterVis.anchorY - 4, 44, 0xfbbf24, 0.16)
+        .setStrokeStyle(3, 0xfde047, 0.9)
+        .setDepth(43)
+        .setScale(0.6);
+      this.tweens.add({
+        targets: dome,
+        scale: 1.25,
+        alpha: 0,
+        duration: 580,
+        ease: 'Cubic.easeOut',
+        onComplete: () => dome.destroy(),
+      });
+    }
+
+    // Ultimate banner callout across top-center
+    const banner = this.add.container(GAME_WIDTH / 2, 114).setDepth(60).setAlpha(0);
+    const bg = this.add
+      .rectangle(0, 0, 420, 40, 0x0b1020, 0.9)
+      .setStrokeStyle(2, 0xffd166);
+    const lbl = this.add
+      .text(0, 0, `${heroName} — ${ultimateName.toUpperCase()}!`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+    banner.add([bg, lbl]);
+
+    this.tweens.add({
+      targets: banner,
+      alpha: 1,
+      y: 122,
+      duration: 140,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.time.delayedCall(480, () => {
+          if (!banner.scene) return;
+          this.tweens.add({
+            targets: banner,
+            alpha: 0,
+            y: 108,
+            duration: 180,
+            onComplete: () => banner.destroy(),
+          });
+        });
+      },
+    });
+  }
+
+  private playUltimateImpactFx(targetVis: UnitVisual, elColor: number): void {
+    const tx = targetVis.anchorX;
+    const ty = targetVis.anchorY;
+    const knockDir = tx > GAME_WIDTH / 2 ? 1 : -1;
+
+    this.tweens.add({
+      targets: targetVis.container,
+      x: tx + knockDir * 14,
+      duration: 80,
+      yoyo: true,
+    });
+    this.playHitReaction(targetVis, knockDir);
+
+    // Cross-slash + vertical energy pillar
+    const fx = this.add.graphics().setDepth(45);
+    fx.fillStyle(elColor, 0.45);
+    fx.fillRect(tx - 18, ty - 95, 36, 130);
+    fx.lineStyle(5, 0xffd166, 0.95);
+    fx.lineBetween(tx - 34, ty - 34, tx + 34, ty + 34);
+    fx.lineBetween(tx + 34, ty - 34, tx - 34, ty + 34);
+    fx.lineStyle(3, 0xffffff, 0.95);
+    fx.strokeCircle(tx, ty, 28);
+
+    this.tweens.add({
+      targets: fx,
+      alpha: 0,
+      scale: 1.3,
+      duration: 280,
+      ease: 'Cubic.easeOut',
+      onComplete: () => fx.destroy(),
+    });
+  }
+
+  private playHealFx(x: number, y: number): void {
+    const ring = this.add
+      .circle(x, y, 14, 0x4ade80, 0.22)
+      .setStrokeStyle(2.5, 0x4ade80, 0.9)
+      .setDepth(40);
+    this.tweens.add({
+      targets: ring,
+      y: y - 16,
+      scale: 1.9,
+      alpha: 0,
+      duration: 320,
+      ease: 'Sine.easeOut',
+      onComplete: () => ring.destroy(),
+    });
   }
 
   private spawnFloatingText(
@@ -545,21 +1425,23 @@ export class BattleScene extends Phaser.Scene {
     y: number,
     text: string,
     color: string,
+    fontSize: string = '14px',
   ): void {
     const txt = this.add
       .text(x, y, text, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '14px',
+        fontSize,
         fontStyle: 'bold',
         color,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(50);
 
     this.tweens.add({
       targets: txt,
-      y: y - 28,
+      y: y - 32,
       alpha: 0,
-      duration: 550,
+      duration: 580,
       onComplete: () => txt.destroy(),
     });
   }
@@ -573,11 +1455,42 @@ export class BattleScene extends Phaser.Scene {
       const vis = this.unitVisuals.get(unit.instanceId);
       if (vis) {
         const hpRatio = Phaser.Math.Clamp(unit.hp / unit.maxHp, 0, 1);
+        const shieldRatio = Phaser.Math.Clamp(unit.shield / unit.maxHp, 0, 1);
         const manaRatio = Phaser.Math.Clamp(unit.mana / unit.maxMana, 0, 1);
         vis.hpFill.setScale(hpRatio, 1);
+        vis.shieldFill?.setScale(shieldRatio, 1);
         vis.manaFill.setScale(manaRatio, 1);
         vis.manaFill.setFillStyle(0x38bdf8);
-        vis.container.setAlpha(unit.isAlive ? 1 : 0.25);
+
+        if (vis.readyRing) {
+          const showReady = unit.isAlive && unit.isUltimateReady;
+          vis.readyRing.setVisible(showReady);
+          if (showReady) {
+            const pulse = 0.95 + 0.1 * Math.sin(this.time.now * 0.008);
+            vis.readyRing.setScale(pulse);
+          }
+        }
+
+        if (!unit.isAlive && !vis.koPlayed) {
+          vis.koPlayed = true;
+          this.tweens.killTweensOf(vis.container);
+          this.tweens.killTweensOf(vis.visualNode);
+          const dir = vis.baseX < GAME_WIDTH / 2 ? 1 : -1;
+          this.tweens.add({
+            targets: vis.visualNode,
+            angle: -dir * 26,
+            y: vis.visualBaseY + 8,
+            duration: 240,
+            ease: 'Quad.easeIn',
+          });
+          this.tweens.add({
+            targets: vis.container,
+            alpha: 0.25,
+            duration: 240,
+          });
+        } else if (unit.isAlive) {
+          vis.container.setAlpha(1);
+        }
 
         if (vis.counterArrow) {
           this.updateEnemyCounterArrow(vis.counterArrow, unit, alivePlayerUnits);

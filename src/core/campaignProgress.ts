@@ -3,6 +3,7 @@ import type { SaveData } from '../save/saveManager';
 import type { BattleUnitInput } from './battleEngine';
 import { heroToBattleUnit } from './battleFactory';
 import { addPlayerExp, type PlayerExpResult } from './powerCalculator';
+import { trackQuestProgress } from './questSystem';
 
 export function getAllStagesInOrder(data: GameDataBundle): StageDef[] {
   return data.stages.chapters.flatMap((c) => c.stages);
@@ -164,9 +165,10 @@ export function applyStageVictoryRewards(
   };
 
   const expResult = addPlayerExp(baseSave, expEarned);
+  const trackedSave = trackQuestProgress(expResult.save, 'battle_win', 1);
   const nextStage = getNextStage(stage.id, data);
   return {
-    save: expResult.save,
+    save: trackedSave,
     goldEarned,
     expEarned,
     gemEarned,

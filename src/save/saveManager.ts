@@ -70,6 +70,38 @@ export interface EventTowerProgressSave {
   claimedMilestones: number[];
 }
 
+export interface QuestItemSave {
+  id: string;
+  type: 'battle_win' | 'gacha_pull' | 'hero_upgrade' | 'afk_claim' | 'shop_buy' | 'login_day';
+  title: string;
+  progress: number;
+  target: number;
+  rewardGold: number;
+  rewardGem: number;
+  rewardTicket: number;
+  claimed: boolean;
+}
+
+export interface DailyMilestoneSave {
+  id: string;
+  requiredCount: number;
+  label: string;
+  rewardGold: number;
+  rewardGem: number;
+  rewardTicket: number;
+  claimed: boolean;
+}
+
+export interface QuestStateSave {
+  dailyDateKey: string;
+  dailyStreakDay: number;
+  dailyItems: QuestItemSave[];
+  dailyMilestones?: DailyMilestoneSave[];
+  weeklyKey: string;
+  lastLoginTrackedDate: string;
+  weeklyItems: QuestItemSave[];
+}
+
 export interface SaveData {
   version: number;
   playerLevel: number;
@@ -86,6 +118,7 @@ export interface SaveData {
   seenEventIds?: string[];
   eventTokens?: Record<string, number>;
   eventTowers?: Record<string, EventTowerProgressSave>;
+  quests?: QuestStateSave;
   lastOnlineAt: number;
   updatedAt: number;
 }

@@ -1,5 +1,6 @@
 import type { GameDataBundle, HeroBaseStats } from '../data/types';
 import type { OwnedHeroSave, SaveData } from '../save/saveManager';
+import { trackQuestProgress } from './questSystem';
 
 export interface UpgradeCost {
   gold: number;
@@ -139,7 +140,12 @@ export function upgradeHeroLevel(
     heroes: updatedHeroes,
   };
 
-  return { ok: true, save: nextSave, newLevel: owned.level + 1, cost };
+  return {
+    ok: true,
+    save: trackQuestProgress(nextSave, 'hero_upgrade', 1),
+    newLevel: owned.level + 1,
+    cost,
+  };
 }
 
 export interface MaxAffordableUpgrade {
@@ -221,7 +227,7 @@ export function upgradeHeroMaxLevel(
 
   return {
     ok: true,
-    save: nextSave,
+    save: trackQuestProgress(nextSave, 'hero_upgrade', plan.levelsGained),
     newLevel: plan.targetLevel,
     cost: { gold: plan.totalGold, expMaterial: 0 },
   };

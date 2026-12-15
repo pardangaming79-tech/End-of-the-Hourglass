@@ -13,6 +13,7 @@ import type {
   OwnedHeroSave,
   SaveData,
 } from '../save/saveManager';
+import { trackQuestProgress } from './questSystem';
 
 export interface GachaBonusRewardInfo {
   rewardId: string;
@@ -481,5 +482,9 @@ export function performGachaPull(options: PerformGachaOptions): GachaPullOutcome
     },
   };
 
-  return { ok: true, save: nextSave, results };
+  return {
+    ok: true,
+    save: trackQuestProgress(nextSave, 'gacha_pull', count),
+    results,
+  };
 }
