@@ -367,7 +367,8 @@ export type EventMissionActionType =
   | 'towerWin'
   | 'campaignWin'
   | 'summon'
-  | 'heroUpgrade';
+  | 'heroUpgrade'
+  | 'afkClaim';
 
 export interface EventMissionRewardDef {
   tokens?: number;
@@ -418,6 +419,46 @@ export interface EventLoginConfigData {
   days: EventLoginDayDef[];
 }
 
+export interface ChapterRewardDef {
+  chapter: number;
+  requiredBossStageId: string;
+  rewards: {
+    legendTicket: number;
+    gem: number;
+  };
+}
+
+export interface ChapterRewardsConfigData {
+  chapters: ChapterRewardDef[];
+}
+
+export interface WeeklyMissionRewardDef {
+  gold?: number;
+  expMaterial?: number;
+  gem?: number;
+  gachaTicket?: number;
+  legendTicket?: number;
+}
+
+export interface WeeklyMissionDef {
+  id: string;
+  nama: string;
+  actionType: EventMissionActionType;
+  target: number;
+  rewards: WeeklyMissionRewardDef;
+}
+
+export interface WeeklyMissionsConfigData {
+  resetDayOfWeek: number;
+  resetHour: number;
+  missions: WeeklyMissionDef[];
+  completionBonus: {
+    id: string;
+    nama: string;
+    rewards: WeeklyMissionRewardDef;
+  };
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -436,4 +477,6 @@ export interface GameDataBundle {
   eventShop: EventShopConfigData;
   eventMissions: EventMissionsConfigData;
   eventLogin: EventLoginConfigData;
+  chapterRewards: ChapterRewardsConfigData;
+  weeklyMissions: WeeklyMissionsConfigData;
 }

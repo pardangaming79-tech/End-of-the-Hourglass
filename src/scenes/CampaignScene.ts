@@ -2,11 +2,15 @@ import Phaser from 'phaser';
 import {
   isStageUnlocked,
 } from '../core/campaignProgress';
+import {
+  claimChapterReward,
+  getChapterRewardStatus,
+} from '../core/chapterRewards';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { calculateTeamPower } from '../core/powerCalculator';
 import { loadGameData } from '../data/loader';
 import type { GameDataBundle, StageDef } from '../data/types';
-import { loadSave, type SaveData } from '../save/saveManager';
+import { loadSave, saveProgress, type SaveData } from '../save/saveManager';
 import { createBottomNavBar } from '../ui/SceneNav';
 import { createRpgButton, drawRpgPanel } from '../ui/rpgPrimitives';
 
@@ -44,6 +48,7 @@ export class CampaignScene extends Phaser.Scene {
 
     this.renderTopBar(root);
     this.renderChapterTabs(root);
+    this.renderChapterRewardBar(root);
     this.renderStageMap(root);
   }
 
@@ -109,6 +114,71 @@ export class CampaignScene extends Phaser.Scene {
           this.rebuildUI();
         },
       });
+    });
+  }
+
+  private renderChapterRewardBar(root: Phaser.GameObjects.Container): void {
+    const status = getChapterRewardStatus(
+      this.saveData,
+      this.selectedChapter,
+      this.gameData,
+    );
+    if (!status) return;
+
+    const barY = 140;
+    const barW = GAME_WIDTH - 64;
+    drawRpgPanel(this, GAME_WIDTH / 2, barY, barW, 34, {
+      fill: status.claimable ? 0x241e38 : 0x131826,
+      borderColor: status.claimable ? 0xffd166 : 0x454f66,
+      borderWidth: status.claimable ? 1.5 : 1,
+      radius: 8,
+      shadow: false,
+      container: root,
+    });
+
+    const { legendTicket, gem } = status.def.rewards;
+    const infoStr = `Hadiah Chapter ${status.def.chapter}: +${legendTicket} Tiket Legenda + ${gem} Gem`;
+    const subStr = status.claimed
+      ? 'Sudah diklaim'
+      : status.bossCleared
+        ? 'Boss stage 10 selesai — siap diklaim!'
+        : 'Kalahkan boss stage 10';
+
+    root.add(
+      this.add
+        .text(52, barY, `${infoStr}   •   ${subStr}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: status.claimed
+            ? '#64748b'
+            : status.claimable
+              ? '#ffd166'
+              : '#cbd5e1',
+        })
+        .setOrigin(0, 0.5),
+    );
+
+    const btnLabel = status.claimed
+      ? 'Diklaim'
+      : 'Klaim Hadiah Chapter';
+    createRpgButton(this, GAME_WIDTH - 144, barY, 196, 26, btnLabel, {
+      variant: status.claimable ? 'gold' : 'neutral',
+      disabled: !status.claimable,
+      fontSize: '12px',
+      radius: 6,
+      container: root,
+      onClick: () => {
+        if (!status.claimable) return;
+        const res = claimChapterReward(
+          this.saveData,
+          this.selectedChapter,
+          this.gameData,
+        );
+        if (!res.ok) return;
+        this.saveData = saveProgress(res.save);
+        this.rebuildUI();
+      },
     });
   }
 

@@ -13,6 +13,7 @@ import type {
 import { getEventShopState } from './eventShop';
 import { getEventNow, getEventStatus } from './eventSystem';
 import { getEventTokenBalance } from './eventTower';
+import { recordWeeklyAction } from './weeklyMissions';
 
 export interface EventMissionStatusItem {
   mission: EventMissionDef;
@@ -98,13 +99,16 @@ export function recordEventAction(
   nowMs: number = getEventNow(),
 ): SaveData {
   if (amount <= 0) return save;
+
+  const afterWeekly = recordWeeklyAction(save, actionType, amount, data, nowMs);
+
   const cfg = data.eventMissions;
   const ev = data.events.events.find((e) => e.id === cfg.eventId);
   if (!ev || getEventStatus(ev, nowMs) !== 'active') {
-    return save;
+    return afterWeekly;
   }
 
-  const state = getNormalizedEventMissionsState(save, cfg.eventId, nowMs);
+  const state = getNormalizedEventMissionsState(afterWeekly, cfg.eventId, nowMs);
   let changed = false;
 
   const updateGroup = (
@@ -128,14 +132,14 @@ export function recordEventAction(
   const nextDaily = updateGroup(cfg.daily, state.daily);
   const nextEventWide = updateGroup(cfg.eventWide, state.eventWide);
 
-  if (!changed && save.eventMissions?.[cfg.eventId]?.lastDailyResetDate === state.lastDailyResetDate) {
-    return save;
+  if (!changed && afterWeekly.eventMissions?.[cfg.eventId]?.lastDailyResetDate === state.lastDailyResetDate) {
+    return afterWeekly;
   }
 
   return {
-    ...save,
+    ...afterWeekly,
     eventMissions: {
-      ...(save.eventMissions ?? {}),
+      ...(afterWeekly.eventMissions ?? {}),
       [cfg.eventId]: {
         lastDailyResetDate: state.lastDailyResetDate,
         daily: nextDaily,

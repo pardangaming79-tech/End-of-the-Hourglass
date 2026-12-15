@@ -65,6 +65,12 @@ export interface AfkChestSave {
   quickBattleCount: number;
 }
 
+export interface WeeklyMissionsSave {
+  lastResetWeekKey: string;
+  missions: Record<string, EventMissionEntrySave>;
+  bonusClaimed: boolean;
+}
+
 export interface EventLoginProgressSave {
   claimedCount: number;
   lastClaimDate: string | null;
@@ -137,6 +143,8 @@ export interface SaveData {
   eventShopPurchases?: Record<string, Record<string, number>>;
   eventMissions?: Record<string, EventMissionsSave>;
   eventLogins?: Record<string, EventLoginProgressSave>;
+  claimedChapterRewards?: number[];
+  weeklyMissions?: WeeklyMissionsSave;
   quests?: QuestStateSave;
   lastOnlineAt: number;
   updatedAt: number;
@@ -183,6 +191,12 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
     eventShopPurchases: {},
     eventMissions: {},
     eventLogins: {},
+    claimedChapterRewards: [],
+    weeklyMissions: {
+      lastResetWeekKey: '',
+      missions: {},
+      bonusClaimed: false,
+    },
     lastOnlineAt: now,
     updatedAt: now,
   };
@@ -288,6 +302,22 @@ export function migrateSaveData(raw: unknown): SaveData {
     normalized = {
       ...normalized,
       eventLogins: {},
+    };
+  }
+  if (normalized.claimedChapterRewards === undefined) {
+    normalized = {
+      ...normalized,
+      claimedChapterRewards: [],
+    };
+  }
+  if (normalized.weeklyMissions === undefined) {
+    normalized = {
+      ...normalized,
+      weeklyMissions: {
+        lastResetWeekKey: '',
+        missions: {},
+        bonusClaimed: false,
+      },
     };
   }
 
@@ -463,6 +493,25 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
       ) {
         throw new Error('Entri eventLogins tidak valid.');
       }
+    }
+  }
+  if (data.claimedChapterRewards !== undefined) {
+    if (
+      !Array.isArray(data.claimedChapterRewards) ||
+      !data.claimedChapterRewards.every((c) => isPositiveInt(c))
+    ) {
+      throw new Error('claimedChapterRewards tidak valid.');
+    }
+  }
+  if (data.weeklyMissions !== undefined) {
+    const wm = data.weeklyMissions;
+    if (
+      !isPlainObject(wm) ||
+      typeof wm.lastResetWeekKey !== 'string' ||
+      !isPlainObject(wm.missions) ||
+      typeof wm.bonusClaimed !== 'boolean'
+    ) {
+      throw new Error('weeklyMissions tidak valid.');
     }
   }
 }

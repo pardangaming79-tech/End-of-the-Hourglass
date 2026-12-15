@@ -1,5 +1,6 @@
 import afkConfigJson from './afkConfig.json';
 import battleRulesJson from './battleRules.json';
+import chapterRewardsJson from './chapterRewards.json';
 import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
@@ -15,9 +16,11 @@ import rarityJson from './rarity.json';
 import rolesJson from './roles.json';
 import shopConfigJson from './shopConfig.json';
 import stagesJson from './stages.json';
+import weeklyMissionsJson from './weeklyMissions.json';
 import type {
   AfkConfigData,
   BattleRulesData,
+  ChapterRewardsConfigData,
   CombosData,
   DropConfigData,
   ElementId,
@@ -39,6 +42,7 @@ import type {
   RolesData,
   ShopConfigData,
   StagesData,
+  WeeklyMissionsConfigData,
 } from './types';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -401,6 +405,7 @@ const VALID_MISSION_ACTIONS = new Set<EventMissionActionType>([
   'campaignWin',
   'summon',
   'heroUpgrade',
+  'afkClaim',
 ]);
 
 function validateEventMissions(
@@ -463,6 +468,62 @@ function validateEventLogin(
   });
 }
 
+function validateChapterRewards(
+  data: ChapterRewardsConfigData,
+  stagesData: StagesData,
+): void {
+  assert(
+    Array.isArray(data.chapters) && data.chapters.length > 0,
+    'chapterRewards.chapters must not be empty',
+  );
+  const stageIds = new Set(
+    stagesData.chapters.flatMap((c) => c.stages.map((s) => s.id)),
+  );
+  const seenChapters = new Set<number>();
+  for (const ch of data.chapters) {
+    assert(
+      !seenChapters.has(ch.chapter),
+      `Duplicate chapterRewards chapter ${ch.chapter}`,
+    );
+    seenChapters.add(ch.chapter);
+    assert(
+      stageIds.has(ch.requiredBossStageId),
+      `chapterRewards chapter ${ch.chapter} unknown stage "${ch.requiredBossStageId}"`,
+    );
+    assert(
+      ch.rewards.legendTicket >= 0 && ch.rewards.gem >= 0,
+      `chapterRewards chapter ${ch.chapter} rewards must be >= 0`,
+    );
+  }
+}
+
+function validateWeeklyMissions(data: WeeklyMissionsConfigData): void {
+  assert(
+    data.resetDayOfWeek >= 0 && data.resetDayOfWeek <= 6,
+    'weeklyMissions.resetDayOfWeek must be 0..6',
+  );
+  assert(
+    data.resetHour >= 0 && data.resetHour <= 23,
+    'weeklyMissions.resetHour must be 0..23',
+  );
+  assert(
+    Array.isArray(data.missions) && data.missions.length > 0,
+    'weeklyMissions.missions must not be empty',
+  );
+  const seenIds = new Set<string>();
+  for (const m of data.missions) {
+    assert(!seenIds.has(m.id), `Duplicate weeklyMission id "${m.id}"`);
+    seenIds.add(m.id);
+    assert(VALID_MISSION_ACTIONS.has(m.actionType), `Invalid actionType "${m.actionType}"`);
+    assert(m.target > 0, `weeklyMission "${m.id}" target must be > 0`);
+  }
+  assert(
+    typeof data.completionBonus.id === 'string' &&
+      data.completionBonus.id.length > 0,
+    'weeklyMissions.completionBonus.id required',
+  );
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -491,6 +552,8 @@ export function loadGameData(): GameDataBundle {
   const eventShop = eventShopJson as EventShopConfigData;
   const eventMissions = eventMissionsJson as EventMissionsConfigData;
   const eventLogin = eventLoginJson as EventLoginConfigData;
+  const chapterRewards = chapterRewardsJson as ChapterRewardsConfigData;
+  const weeklyMissions = weeklyMissionsJson as WeeklyMissionsConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -509,6 +572,8 @@ export function loadGameData(): GameDataBundle {
   validateEventShop(eventShop, events, heroIds);
   validateEventMissions(eventMissions, events);
   validateEventLogin(eventLogin, events, heroIds);
+  validateChapterRewards(chapterRewards, stages);
+  validateWeeklyMissions(weeklyMissions);
 
   cachedBundle = {
     elements,
@@ -528,6 +593,8 @@ export function loadGameData(): GameDataBundle {
     eventShop,
     eventMissions,
     eventLogin,
+    chapterRewards,
+    weeklyMissions,
   };
   return cachedBundle;
 }

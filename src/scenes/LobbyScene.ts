@@ -6,9 +6,18 @@ import {
   hasUnclaimedAfkRewards,
 } from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { hasClaimableChapterRewards } from '../core/chapterRewards';
 import { hasClaimableEventLogin } from '../core/eventLogin';
 import { hasClaimableEventMissions } from '../core/eventMissions';
 import { hasUnseenActiveEvents } from '../core/eventSystem';
+import {
+  claimWeeklyBonus,
+  claimWeeklyMission,
+  formatTimeUntilWeeklyReset,
+  getNormalizedWeeklyMissionsState,
+  getWeeklyMissionStatuses,
+  hasClaimableWeeklyMissions,
+} from '../core/weeklyMissions';
 import {
   calculateHeroPower,
   calculateTeamPower,
@@ -400,7 +409,9 @@ export class LobbyScene extends Phaser.Scene {
       184,
       'Quests',
       'side-misi',
-      hasClaimableQuests(this.saveData),
+      hasClaimableQuests(this.saveData) ||
+        hasClaimableWeeklyMissions(this.saveData, this.gameData) ||
+        hasClaimableChapterRewards(this.saveData, this.gameData),
       () => {
         this.openQuestsModal('daily');
       },
@@ -1249,7 +1260,7 @@ export class LobbyScene extends Phaser.Scene {
       cy - 240,
       210,
       36,
-      `Weekly Quests (${qState.weeklyKey})`,
+      'Misi Mingguan',
       {
         variant: activeTab === 'weekly' ? 'gold' : 'neutral',
         fontSize: '13px',
@@ -1257,6 +1268,29 @@ export class LobbyScene extends Phaser.Scene {
         onClick: () => this.openQuestsModal('weekly'),
       },
     );
+
+    if (activeTab === 'weekly') {
+      this.renderWeeklyMissionsModalContent(container, cy);
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2,
+        cy + 274,
+        160,
+        40,
+        'Close',
+        {
+          variant: 'neutral',
+          fontSize: '14px',
+          container,
+          onClick: () => {
+            container.destroy();
+            this.modalContainer = undefined;
+            this.scene.restart();
+          },
+        },
+      );
+      return;
+    }
 
     if (activeTab === 'daily') {
       this.renderDailyMilestoneBar(container, qState, cy - 152);
@@ -1379,6 +1413,244 @@ export class LobbyScene extends Phaser.Scene {
           container.destroy();
           this.modalContainer = undefined;
           this.scene.restart();
+        },
+      },
+    );
+  }
+
+  private renderWeeklyMissionsModalContent(
+    container: Phaser.GameObjects.Container,
+    cy: number,
+  ): void {
+    const { missions, bonus } = getWeeklyMissionStatuses(
+      this.saveData,
+      this.gameData,
+    );
+    const resetLabel = formatTimeUntilWeeklyReset(this.gameData.weeklyMissions);
+
+    container.add(
+      this.add
+        .text(
+          GAME_WIDTH / 2,
+          cy - 196,
+          `${resetLabel}  •  Selesaikan 4 misi untuk klaim Bonus Tiket Legenda`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '12px',
+            color: '#7dd3fc',
+          },
+        )
+        .setOrigin(0.5),
+    );
+
+    if (import.meta.env.DEV) {
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2 + 250,
+        cy + 274,
+        210,
+        36,
+        'DEV selesaikan misi mingguan',
+        {
+          variant: 'neutral',
+          fontSize: '11px',
+          container,
+          onClick: () => {
+            const state = getNormalizedWeeklyMissionsState(
+              this.saveData,
+              this.gameData.weeklyMissions,
+            );
+            const nextMissions = { ...state.missions };
+            for (const m of this.gameData.weeklyMissions.missions) {
+              const prev = nextMissions[m.id] ?? { progress: 0, claimed: false };
+              nextMissions[m.id] = { ...prev, progress: m.target };
+            }
+            this.saveData = saveProgress({
+              ...this.saveData,
+              weeklyMissions: {
+                ...state,
+                missions: nextMissions,
+              },
+            });
+            this.openQuestsModal('weekly');
+          },
+        },
+      );
+    }
+
+    const formatReward = (r: {
+      gold?: number;
+      expMaterial?: number;
+      gem?: number;
+      gachaTicket?: number;
+      legendTicket?: number;
+    }): string => {
+      const parts: string[] = [];
+      if (r.legendTicket) parts.push(`+${r.legendTicket} Tiket Legenda`);
+      if (r.gachaTicket) parts.push(`+${r.gachaTicket} Tiket Biasa`);
+      if (r.gem) parts.push(`+${r.gem} Gem`);
+      if (r.gold) parts.push(`+${r.gold.toLocaleString('en-US')} Gold`);
+      if (r.expMaterial) parts.push(`+${r.expMaterial} EXP Besar`);
+      return parts.join(' | ');
+    };
+
+    const rowH = 62;
+    const rowGap = 10;
+    let rowY = cy - 140;
+
+    missions.forEach((item) => {
+      const done = item.progress >= item.mission.target;
+      const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 720, rowH, {
+        fill: item.claimed ? 0x111521 : 0x192033,
+        borderColor: item.claimed
+          ? 0x2e3547
+          : item.claimable
+            ? 0xffd166
+            : 0x455370,
+        borderWidth: item.claimable ? 1.5 : 1,
+        radius: 10,
+        shadow: false,
+      });
+
+      const qTitle = this.add
+        .text(GAME_WIDTH / 2 - 336, rowY - 15, item.mission.nama, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: item.claimed ? '#64748b' : '#f8fafc',
+        })
+        .setOrigin(0, 0.5);
+
+      const qBarX = GAME_WIDTH / 2 - 336;
+      const qBarY = rowY + 4;
+      const qBarW = 210;
+      const qBarH = 8;
+      const qRatio = Math.min(1, item.progress / item.mission.target);
+      const qBarGfx = this.add.graphics();
+      qBarGfx.fillStyle(0x0b101b, 0.95);
+      qBarGfx.fillRoundedRect(qBarX, qBarY, qBarW, qBarH, 4);
+      if (qRatio > 0) {
+        qBarGfx.fillStyle(
+          item.claimed ? 0x475569 : done ? 0xffd166 : 0x38bdf8,
+          1,
+        );
+        qBarGfx.fillRoundedRect(
+          qBarX,
+          qBarY,
+          Math.max(6, qBarW * qRatio),
+          qBarH,
+          4,
+        );
+      }
+
+      const qSub = this.add
+        .text(
+          qBarX + qBarW + 12,
+          rowY + 8,
+          `${item.progress}/${item.mission.target}  •  ${formatReward(item.mission.rewards)}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '11px',
+            color: item.claimed ? '#475569' : done ? '#ffd166' : '#cbd5e1',
+          },
+        )
+        .setOrigin(0, 0.5);
+
+      container.add([rowBox, qTitle, qBarGfx, qSub]);
+
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2 + 275,
+        rowY,
+        124,
+        36,
+        item.claimed ? 'Diklaim' : item.claimable ? 'Klaim' : 'Belum Selesai',
+        {
+          variant: item.claimable ? 'gold' : 'neutral',
+          disabled: !item.claimable,
+          fontSize: '12px',
+          container,
+          onClick: () => {
+            const res = claimWeeklyMission(
+              this.saveData,
+              item.mission.id,
+              this.gameData,
+            );
+            if (!res.ok) {
+              this.showToast(res.reason);
+              return;
+            }
+            this.saveData = saveProgress(res.save);
+            this.showToast(`Hadiah "${item.mission.nama}" diklaim!`);
+            this.openQuestsModal('weekly');
+          },
+        },
+      );
+
+      rowY += rowH + rowGap;
+    });
+
+    // 5th row: Completion Bonus
+    const completedCount = missions.filter(
+      (m) => m.progress >= m.mission.target,
+    ).length;
+    const bonusBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY + 6, 720, 68, {
+      fill: bonus.claimed ? 0x111521 : bonus.claimable ? 0x26203d : 0x1a1c2e,
+      borderColor: bonus.claimable
+        ? 0xffd166
+        : bonus.claimed
+          ? 0x2e3547
+          : 0xc99a49,
+      borderWidth: bonus.claimable ? 2 : 1.5,
+      radius: 10,
+      corners: true,
+      shadow: false,
+    });
+    const bonusTitle = this.add
+      .text(GAME_WIDTH / 2 - 336, rowY - 10, bonus.nama, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: bonus.claimed ? '#64748b' : '#ffd166',
+      })
+      .setOrigin(0, 0.5);
+    const bonusSub = this.add
+      .text(
+        GAME_WIDTH / 2 - 336,
+        rowY + 14,
+        `${completedCount}/${missions.length} misi selesai  •  ${formatReward(bonus.rewards)}`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: bonus.claimed ? '#475569' : '#e9d5ff',
+        },
+      )
+      .setOrigin(0, 0.5);
+
+    container.add([bonusBox, bonusTitle, bonusSub]);
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 + 275,
+      rowY + 6,
+      124,
+      38,
+      bonus.claimed ? 'Diklaim' : bonus.claimable ? 'Klaim Bonus' : 'Terkunci',
+      {
+        variant: bonus.claimable ? 'gold' : 'neutral',
+        disabled: !bonus.claimable,
+        fontSize: '12px',
+        container,
+        onClick: () => {
+          const res = claimWeeklyBonus(this.saveData, this.gameData);
+          if (!res.ok) {
+            this.showToast(res.reason);
+            return;
+          }
+          this.saveData = saveProgress(res.save);
+          this.showToast('Bonus Misi Mingguan berhasil diklaim!');
+          this.openQuestsModal('weekly');
         },
       },
     );

@@ -1,6 +1,7 @@
 import type { GameDataBundle } from '../data/types';
 import type { SaveData } from '../save/saveManager';
 import { getAllStagesInOrder } from './campaignProgress';
+import { recordEventAction } from './eventMissions';
 import { trackQuestProgress } from './questSystem';
 import { getLocalDateKey } from './shopSystem';
 
@@ -140,7 +141,12 @@ export function claimAfkChest(
 
   return {
     ok: true,
-    save: trackQuestProgress(updatedSave, 'afk_claim', 1, now),
+    save: recordEventAction(
+      trackQuestProgress(updatedSave, 'afk_claim', 1, now),
+      'afkClaim',
+      1,
+      data,
+    ),
     durationSeconds: preview.clampedSeconds,
     goldEarned: preview.goldEarned,
     gemEarned: preview.gemEarned,
