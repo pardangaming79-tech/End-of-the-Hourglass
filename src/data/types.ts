@@ -287,6 +287,178 @@ export interface AfkConfigData {
   quickBattleGemCost: number;
 }
 
+export type EventTabId = 'stage' | 'toko' | 'misi' | 'login';
+
+export interface GameEventDef {
+  id: string;
+  nama: string;
+  deskripsi: string;
+  tema: ElementId[];
+  bannerUrl?: string | null;
+  startDate: string;
+  endDate: string;
+  tabs: EventTabId[];
+}
+
+export interface EventsData {
+  events: GameEventDef[];
+}
+
+export interface EventTowerGrowthDef {
+  linearPerFloor: number;
+  steepFactor: number;
+  steepExponent: number;
+}
+
+export interface EventTowerEnemyTemplatesDef {
+  lightDark: string[];
+  accent: string[];
+  bossIds: string[];
+}
+
+export interface EventTowerRewardsDef {
+  tokenId: string;
+  tokenName: string;
+  normalFloorToken: number;
+  bossFloorToken: number;
+  milestoneEvery: number;
+  milestoneLegendTickets: number;
+  milestoneGem: number;
+}
+
+export interface EventTowerConfigData {
+  eventId: string;
+  totalFloors: number;
+  basePower: number;
+  growth: EventTowerGrowthDef;
+  bossEvery: number;
+  bossScaleMultiplier: number;
+  finalBossScaleMultiplier: number;
+  enemyTemplates: EventTowerEnemyTemplatesDef;
+  rewards: EventTowerRewardsDef;
+}
+
+export type EventShopRewardType =
+  | 'legendTicket'
+  | 'fragment'
+  | 'expMaterial'
+  | 'gearMaterial'
+  | 'gem'
+  | 'gold'
+  | 'gachaTicket';
+
+export interface EventShopItemDef {
+  id: string;
+  nama: string;
+  rewardType: EventShopRewardType;
+  heroId?: string;
+  amount: number;
+  price: number;
+  maxPurchases: number;
+}
+
+export interface EventShopConfigData {
+  eventId: string;
+  shopGraceDays: number;
+  items: EventShopItemDef[];
+}
+
+export type EventMissionActionType =
+  | 'towerWin'
+  | 'campaignWin'
+  | 'summon'
+  | 'heroUpgrade'
+  | 'afkClaim';
+
+export interface EventMissionRewardDef {
+  tokens?: number;
+  gem?: number;
+  gachaTicket?: number;
+  legendTicket?: number;
+}
+
+export interface EventMissionDef {
+  id: string;
+  nama: string;
+  actionType: EventMissionActionType;
+  poolFilter?: GachaPoolId;
+  target: number;
+  rewards: EventMissionRewardDef;
+}
+
+export interface EventMissionsConfigData {
+  eventId: string;
+  daily: EventMissionDef[];
+  eventWide: EventMissionDef[];
+}
+
+export interface EventLoginFragmentReward {
+  heroId: string;
+  amount: number;
+}
+
+export interface EventLoginRewardsDef {
+  tokens?: number;
+  gold?: number;
+  expMaterial?: number;
+  gem?: number;
+  gearMaterial?: number;
+  gachaTicket?: number;
+  legendTicket?: number;
+  fragments?: EventLoginFragmentReward[];
+}
+
+export interface EventLoginDayDef {
+  day: number;
+  label: string;
+  rewards: EventLoginRewardsDef;
+}
+
+export interface EventLoginConfigData {
+  eventId: string;
+  days: EventLoginDayDef[];
+}
+
+export interface ChapterRewardDef {
+  chapter: number;
+  requiredBossStageId: string;
+  rewards: {
+    legendTicket: number;
+    gem: number;
+  };
+}
+
+export interface ChapterRewardsConfigData {
+  chapters: ChapterRewardDef[];
+}
+
+export interface WeeklyMissionRewardDef {
+  gold?: number;
+  expMaterial?: number;
+  gem?: number;
+  gachaTicket?: number;
+  legendTicket?: number;
+}
+
+export interface WeeklyMissionDef {
+  id: string;
+  nama: string;
+  actionType: EventMissionActionType;
+  target: number;
+  rewards: WeeklyMissionRewardDef;
+}
+
+export interface WeeklyMissionsConfigData {
+  resetDayOfWeek: number;
+  resetHour: number;
+  missions: WeeklyMissionDef[];
+  completionBonus: {
+    id: string;
+    nama: string;
+    rewards: WeeklyMissionRewardDef;
+  };
+}
+
 export interface GameDataBundle {
   elements: ElementsData;
   combos: CombosData;
@@ -300,4 +472,11 @@ export interface GameDataBundle {
   shopConfig: ShopConfigData;
   dropConfig: DropConfigData;
   afkConfig: AfkConfigData;
+  events: EventsData;
+  eventTower: EventTowerConfigData;
+  eventShop: EventShopConfigData;
+  eventMissions: EventMissionsConfigData;
+  eventLogin: EventLoginConfigData;
+  chapterRewards: ChapterRewardsConfigData;
+  weeklyMissions: WeeklyMissionsConfigData;
 }

@@ -6,11 +6,30 @@ import {
   hasUnclaimedAfkRewards,
 } from '../core/afkSystem';
 import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
+import { hasClaimableChapterRewards } from '../core/chapterRewards';
+import { hasClaimableEventLogin } from '../core/eventLogin';
+import { hasClaimableEventMissions } from '../core/eventMissions';
+import { hasUnseenActiveEvents } from '../core/eventSystem';
+import {
+  claimWeeklyBonus,
+  claimWeeklyMission,
+  formatTimeUntilWeeklyReset,
+  getNormalizedWeeklyMissionsState,
+  getWeeklyMissionStatuses,
+  hasClaimableWeeklyMissions,
+} from '../core/weeklyMissions';
 import {
   calculateHeroPower,
   calculateTeamPower,
   getRequiredExpForLevel,
 } from '../core/powerCalculator';
+import {
+  claimDailyMilestone,
+  claimQuestReward,
+  ensureQuestState,
+  getCompletedDailyCount,
+  hasClaimableQuests,
+} from '../core/questSystem';
 import { loadGameData } from '../data/loader';
 import type { GameDataBundle } from '../data/types';
 import {
@@ -35,6 +54,10 @@ export class LobbyScene extends Phaser.Scene {
   create(): void {
     this.saveData = loadSave();
     this.gameData = loadGameData();
+    const ensuredQuests = ensureQuestState(this.saveData);
+    if (ensuredQuests.didReset) {
+      this.saveData = saveProgress(ensuredQuests.save);
+    }
     this.modalContainer = undefined;
 
     this.renderFantasyCityBackdrop();
@@ -123,14 +146,19 @@ export class LobbyScene extends Phaser.Scene {
       radius: 10,
       shadow: false,
     });
-    this.add
-      .text(58, 54, favDef ? favDef.nama.charAt(0).toUpperCase() : 'P', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '24px',
-        fontStyle: 'bold',
-        color: '#fef3c7',
-      })
-      .setOrigin(0.5);
+    if (favDef && this.textures.exists(`hero-${favDef.id}`)) {
+      const img = this.add.image(58, 54, `hero-${favDef.id}`);
+      img.setScale(48 / img.frame.height);
+    } else {
+      this.add
+        .text(58, 54, favDef ? favDef.nama.charAt(0).toUpperCase() : 'P', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '24px',
+          fontStyle: 'bold',
+          color: '#fef3c7',
+        })
+        .setOrigin(0.5);
+    }
 
     // Level & EXP progress bar
     this.add
@@ -312,8 +340,20 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private renderLeftSideButtons(): void {
-    this.createSideButton(76, 178, 'Event', 'side-event', true, () => {
-      this.showToast('Fractured Time Event is live!');
+    const showEventDot =
+      hasUnseenActiveEvents(this.gameData.events.events, this.saveData) ||
+      hasClaimableEventMissions(
+        this.saveData,
+        this.gameData.eventMissions.eventId,
+        this.gameData,
+      ) ||
+      hasClaimableEventLogin(
+        this.saveData,
+        this.gameData.eventLogin.eventId,
+        this.gameData,
+      );
+    this.createSideButton(76, 178, 'Event', 'side-event', showEventDot, () => {
+      this.scene.start(SceneKey.Event);
     });
 
     const afkPreview = calculateAfkPreview(this.saveData, this.gameData);
@@ -364,9 +404,19 @@ export class LobbyScene extends Phaser.Scene {
     panelGfx.lineStyle(1.5, 0x64748b, 0.45);
     panelGfx.strokeRoundedRect(x - 44, 134, 88, 224, 44);
 
-    this.createSideButton(x, 184, 'Quests', 'side-misi', true, () => {
-      this.showToast('Daily quests are ready to claim!');
-    }, false);
+    this.createSideButton(
+      x,
+      184,
+      'Quests',
+      'side-misi',
+      hasClaimableQuests(this.saveData) ||
+        hasClaimableWeeklyMissions(this.saveData, this.gameData) ||
+        hasClaimableChapterRewards(this.saveData, this.gameData),
+      () => {
+        this.openQuestsModal('daily');
+      },
+      false,
+    );
 
     this.createSideButton(x, 298, 'Bag', 'side-tas', true, () => {
       this.showToast('Bag contains upgrade materials & gear.');
@@ -805,22 +855,26 @@ export class LobbyScene extends Phaser.Scene {
           radius: 10,
           corners: true,
         });
-        const badge = drawRpgPanel(this, fx - 54, favY - 12, 36, 36, {
-          fill: elColor,
-          shadeColor: 0x000000,
-          borderColor: 0xfef3c7,
-          borderWidth: 1.5,
-          radius: 8,
-          shadow: false,
-        });
-        const initial = this.add
-          .text(fx - 54, favY - 12, def.nama.charAt(0).toUpperCase(), {
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '16px',
-            fontStyle: 'bold',
-            color: '#ffffff',
-          })
-          .setOrigin(0.5);
+        const badge = this.textures.exists(`hero-${def.id}`)
+          ? this.add.image(fx - 54, favY - 12, `hero-${def.id}`).setDisplaySize(36, 36)
+          : drawRpgPanel(this, fx - 54, favY - 12, 36, 36, {
+              fill: elColor,
+              shadeColor: 0x000000,
+              borderColor: 0xfef3c7,
+              borderWidth: 1.5,
+              radius: 8,
+              shadow: false,
+            });
+        const initial = this.textures.exists(`hero-${def.id}`)
+          ? null
+          : this.add
+              .text(fx - 54, favY - 12, def.nama.charAt(0).toUpperCase(), {
+                fontFamily: 'system-ui, sans-serif',
+                fontSize: '16px',
+                fontStyle: 'bold',
+                color: '#ffffff',
+              })
+              .setOrigin(0.5);
         const nameTxt = this.add
           .text(fx - 28, favY - 24, def.nama, {
             fontFamily: 'system-ui, sans-serif',
@@ -849,7 +903,7 @@ export class LobbyScene extends Phaser.Scene {
           .rectangle(fx, favY, favCardW, favCardH, 0x000000, 0)
           .setInteractive({ useHandCursor: true });
         hit.on('pointerdown', () => this.toggleFavoriteHero(def.id));
-        container.add([card, badge, initial, nameTxt, infoTxt, pwrTxt, hit]);
+        container.add([card, badge, ...(initial ? [initial] : []), nameTxt, infoTxt, pwrTxt, hit]);
       } else {
         const emptyCard = drawRpgPanel(this, fx, favY, favCardW, favCardH, {
           fill: 0x121724,
@@ -923,22 +977,26 @@ export class LobbyScene extends Phaser.Scene {
         radius: 10,
         corners: true,
       });
-      const badge = drawRpgPanel(this, rx - 54, rareY - 26, 36, 36, {
-        fill: elColor,
-        shadeColor: 0x000000,
-        borderColor: 0xe2e8f0,
-        borderWidth: 1.5,
-        radius: 8,
-        shadow: false,
-      });
-      const initial = this.add
-        .text(rx - 54, rareY - 26, entry.def.nama.charAt(0).toUpperCase(), {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0.5);
+      const badge = this.textures.exists(`hero-${entry.def.id}`)
+        ? this.add.image(rx - 54, rareY - 26, `hero-${entry.def.id}`).setDisplaySize(36, 36)
+        : drawRpgPanel(this, rx - 54, rareY - 26, 36, 36, {
+            fill: elColor,
+            shadeColor: 0x000000,
+            borderColor: 0xe2e8f0,
+            borderWidth: 1.5,
+            radius: 8,
+            shadow: false,
+          });
+      const initial = this.textures.exists(`hero-${entry.def.id}`)
+        ? null
+        : this.add
+            .text(rx - 54, rareY - 26, entry.def.nama.charAt(0).toUpperCase(), {
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '16px',
+              fontStyle: 'bold',
+              color: '#ffffff',
+            })
+            .setOrigin(0.5);
       const nameTxt = this.add
         .text(rx - 28, rareY - 36, entry.def.nama, {
           fontFamily: 'system-ui, sans-serif',
@@ -964,7 +1022,7 @@ export class LobbyScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      container.add([card, badge, initial, nameTxt, rarityTxt, pwrTxt]);
+      container.add([card, badge, ...(initial ? [initial] : []), nameTxt, rarityTxt, pwrTxt]);
 
       createRpgButton(
         this,
@@ -1142,6 +1200,621 @@ export class LobbyScene extends Phaser.Scene {
         onClick: () => this.openPlayerProfileModal(),
       },
     );
+  }
+
+  private openQuestsModal(activeTab: 'daily' | 'weekly' = 'daily'): void {
+    if (this.modalContainer) {
+      this.modalContainer.destroy();
+    }
+
+    const ensured = ensureQuestState(this.saveData);
+    if (ensured.didReset) {
+      this.saveData = saveProgress(ensured.save);
+    }
+    const qState = ensured.state;
+
+    const container = this.add.container(0, 0).setDepth(120);
+    this.modalContainer = container;
+
+    const backdrop = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050811, 0.82)
+      .setInteractive();
+    const cy = GAME_HEIGHT / 2;
+    const panel = drawRpgPanel(this, GAME_WIDTH / 2, cy, 780, 630, {
+      fill: 0x131826,
+      borderColor: 0xc99a49,
+      borderWidth: 2,
+      radius: 14,
+      corners: true,
+    });
+
+    const title = this.add
+      .text(GAME_WIDTH / 2, cy - 284, 'Quests', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
+    container.add([backdrop, panel, title]);
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 - 120,
+      cy - 240,
+      210,
+      36,
+      `Daily Quests (Day ${qState.dailyStreakDay})`,
+      {
+        variant: activeTab === 'daily' ? 'gold' : 'neutral',
+        fontSize: '13px',
+        container,
+        onClick: () => this.openQuestsModal('daily'),
+      },
+    );
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 + 120,
+      cy - 240,
+      210,
+      36,
+      'Misi Mingguan',
+      {
+        variant: activeTab === 'weekly' ? 'gold' : 'neutral',
+        fontSize: '13px',
+        container,
+        onClick: () => this.openQuestsModal('weekly'),
+      },
+    );
+
+    if (activeTab === 'weekly') {
+      this.renderWeeklyMissionsModalContent(container, cy);
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2,
+        cy + 274,
+        160,
+        40,
+        'Close',
+        {
+          variant: 'neutral',
+          fontSize: '14px',
+          container,
+          onClick: () => {
+            container.destroy();
+            this.modalContainer = undefined;
+            this.scene.restart();
+          },
+        },
+      );
+      return;
+    }
+
+    if (activeTab === 'daily') {
+      this.renderDailyMilestoneBar(container, qState, cy - 152);
+    }
+
+    const subInfo =
+      activeTab === 'daily'
+        ? `Complete 2 or all ${qState.dailyItems.length} daily quests for bonus milestone rewards  •  Streak: Day ${qState.dailyStreakDay}`
+        : 'Multi-day weekly challenges — cannot be completed in 1 day';
+    container.add(
+      this.add
+        .text(GAME_WIDTH / 2, activeTab === 'daily' ? cy - 110 : cy - 196, subInfo, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          color: '#94a3b8',
+        })
+        .setOrigin(0.5),
+    );
+
+    const list = activeTab === 'daily' ? qState.dailyItems : qState.weeklyItems;
+    const rowH = 60;
+    const rowGap = 8;
+    let rowY = activeTab === 'daily' ? cy - 64 : cy - 144;
+
+    list.forEach((q) => {
+      const done = q.progress >= q.target;
+      const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 720, rowH, {
+        fill: q.claimed ? 0x111521 : 0x192033,
+        borderColor: q.claimed ? 0x2e3547 : done ? 0x34d399 : 0x455370,
+        borderWidth: 1.5,
+        radius: 10,
+        shadow: false,
+      });
+
+      const qTitle = this.add
+        .text(GAME_WIDTH / 2 - 336, rowY - 15, q.title, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: q.claimed ? '#64748b' : '#f8fafc',
+        })
+        .setOrigin(0, 0.5);
+
+      const rewardsParts = [`+${q.rewardGold.toLocaleString('en-US')} Gold`, `+${q.rewardGem} Gem`];
+      if (q.rewardTicket > 0) {
+        rewardsParts.push(`+${q.rewardTicket} Ticket`);
+      }
+
+      // Mini progress bar inside quest row
+      const qBarX = GAME_WIDTH / 2 - 336;
+      const qBarY = rowY + 3;
+      const qBarW = 210;
+      const qBarH = 8;
+      const qRatio = Math.min(1, q.target > 0 ? q.progress / q.target : 0);
+      const qBarGfx = this.add.graphics();
+      qBarGfx.fillStyle(0x0b101b, 0.95);
+      qBarGfx.fillRoundedRect(qBarX, qBarY, qBarW, qBarH, 4);
+      if (qRatio > 0) {
+        qBarGfx.fillStyle(q.claimed ? 0x475569 : done ? 0x34d399 : 0x38bdf8, 1);
+        qBarGfx.fillRoundedRect(qBarX, qBarY, Math.max(6, qBarW * qRatio), qBarH, 4);
+      }
+
+      const qSub = this.add
+        .text(
+          qBarX + qBarW + 12,
+          rowY + 7,
+          `${q.progress}/${q.target}  •  ${rewardsParts.join(' | ')}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '11px',
+            color: q.claimed ? '#475569' : done ? '#34d399' : '#cbd5e1',
+          },
+        )
+        .setOrigin(0, 0.5);
+
+      container.add([rowBox, qTitle, qBarGfx, qSub]);
+
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2 + 275,
+        rowY,
+        124,
+        36,
+        q.claimed ? 'Claimed' : done ? 'Claim' : 'In Progress',
+        {
+          variant: q.claimed ? 'neutral' : done ? 'success' : 'neutral',
+          disabled: q.claimed || !done,
+          fontSize: '13px',
+          container,
+          onClick: () => {
+            const res = claimQuestReward(this.saveData, activeTab, q.id);
+            if (!res.ok) {
+              this.showToast(res.reason);
+              return;
+            }
+            this.saveData = saveProgress(res.save);
+            this.showToast(
+              `Claimed +${res.gold.toLocaleString('en-US')} Gold, +${res.gem} Gem${res.ticket > 0 ? `, +${res.ticket} Ticket` : ''}!`,
+            );
+            this.openQuestsModal(activeTab);
+          },
+        },
+      );
+
+      rowY += rowH + rowGap;
+    });
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2,
+      cy + 274,
+      160,
+      40,
+      'Close',
+      {
+        variant: 'neutral',
+        fontSize: '14px',
+        container,
+        onClick: () => {
+          container.destroy();
+          this.modalContainer = undefined;
+          this.scene.restart();
+        },
+      },
+    );
+  }
+
+  private renderWeeklyMissionsModalContent(
+    container: Phaser.GameObjects.Container,
+    cy: number,
+  ): void {
+    const { missions, bonus } = getWeeklyMissionStatuses(
+      this.saveData,
+      this.gameData,
+    );
+    const resetLabel = formatTimeUntilWeeklyReset(this.gameData.weeklyMissions);
+
+    container.add(
+      this.add
+        .text(
+          GAME_WIDTH / 2,
+          cy - 196,
+          `${resetLabel}  •  Selesaikan 4 misi untuk klaim Bonus Tiket Legenda`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '12px',
+            color: '#7dd3fc',
+          },
+        )
+        .setOrigin(0.5),
+    );
+
+    if (import.meta.env.DEV) {
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2 + 250,
+        cy + 274,
+        210,
+        36,
+        'DEV selesaikan misi mingguan',
+        {
+          variant: 'neutral',
+          fontSize: '11px',
+          container,
+          onClick: () => {
+            const state = getNormalizedWeeklyMissionsState(
+              this.saveData,
+              this.gameData.weeklyMissions,
+            );
+            const nextMissions = { ...state.missions };
+            for (const m of this.gameData.weeklyMissions.missions) {
+              const prev = nextMissions[m.id] ?? { progress: 0, claimed: false };
+              nextMissions[m.id] = { ...prev, progress: m.target };
+            }
+            this.saveData = saveProgress({
+              ...this.saveData,
+              weeklyMissions: {
+                ...state,
+                missions: nextMissions,
+              },
+            });
+            this.openQuestsModal('weekly');
+          },
+        },
+      );
+    }
+
+    const formatReward = (r: {
+      gold?: number;
+      expMaterial?: number;
+      gem?: number;
+      gachaTicket?: number;
+      legendTicket?: number;
+    }): string => {
+      const parts: string[] = [];
+      if (r.legendTicket) parts.push(`+${r.legendTicket} Tiket Legenda`);
+      if (r.gachaTicket) parts.push(`+${r.gachaTicket} Tiket Biasa`);
+      if (r.gem) parts.push(`+${r.gem} Gem`);
+      if (r.gold) parts.push(`+${r.gold.toLocaleString('en-US')} Gold`);
+      if (r.expMaterial) parts.push(`+${r.expMaterial} EXP Besar`);
+      return parts.join(' | ');
+    };
+
+    const rowH = 62;
+    const rowGap = 10;
+    let rowY = cy - 140;
+
+    missions.forEach((item) => {
+      const done = item.progress >= item.mission.target;
+      const rowBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY, 720, rowH, {
+        fill: item.claimed ? 0x111521 : 0x192033,
+        borderColor: item.claimed
+          ? 0x2e3547
+          : item.claimable
+            ? 0xffd166
+            : 0x455370,
+        borderWidth: item.claimable ? 1.5 : 1,
+        radius: 10,
+        shadow: false,
+      });
+
+      const qTitle = this.add
+        .text(GAME_WIDTH / 2 - 336, rowY - 15, item.mission.nama, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: item.claimed ? '#64748b' : '#f8fafc',
+        })
+        .setOrigin(0, 0.5);
+
+      const qBarX = GAME_WIDTH / 2 - 336;
+      const qBarY = rowY + 4;
+      const qBarW = 210;
+      const qBarH = 8;
+      const qRatio = Math.min(1, item.progress / item.mission.target);
+      const qBarGfx = this.add.graphics();
+      qBarGfx.fillStyle(0x0b101b, 0.95);
+      qBarGfx.fillRoundedRect(qBarX, qBarY, qBarW, qBarH, 4);
+      if (qRatio > 0) {
+        qBarGfx.fillStyle(
+          item.claimed ? 0x475569 : done ? 0xffd166 : 0x38bdf8,
+          1,
+        );
+        qBarGfx.fillRoundedRect(
+          qBarX,
+          qBarY,
+          Math.max(6, qBarW * qRatio),
+          qBarH,
+          4,
+        );
+      }
+
+      const qSub = this.add
+        .text(
+          qBarX + qBarW + 12,
+          rowY + 8,
+          `${item.progress}/${item.mission.target}  •  ${formatReward(item.mission.rewards)}`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '11px',
+            color: item.claimed ? '#475569' : done ? '#ffd166' : '#cbd5e1',
+          },
+        )
+        .setOrigin(0, 0.5);
+
+      container.add([rowBox, qTitle, qBarGfx, qSub]);
+
+      createRpgButton(
+        this,
+        GAME_WIDTH / 2 + 275,
+        rowY,
+        124,
+        36,
+        item.claimed ? 'Diklaim' : item.claimable ? 'Klaim' : 'Belum Selesai',
+        {
+          variant: item.claimable ? 'gold' : 'neutral',
+          disabled: !item.claimable,
+          fontSize: '12px',
+          container,
+          onClick: () => {
+            const res = claimWeeklyMission(
+              this.saveData,
+              item.mission.id,
+              this.gameData,
+            );
+            if (!res.ok) {
+              this.showToast(res.reason);
+              return;
+            }
+            this.saveData = saveProgress(res.save);
+            this.showToast(`Hadiah "${item.mission.nama}" diklaim!`);
+            this.openQuestsModal('weekly');
+          },
+        },
+      );
+
+      rowY += rowH + rowGap;
+    });
+
+    // 5th row: Completion Bonus
+    const completedCount = missions.filter(
+      (m) => m.progress >= m.mission.target,
+    ).length;
+    const bonusBox = drawRpgPanel(this, GAME_WIDTH / 2, rowY + 6, 720, 68, {
+      fill: bonus.claimed ? 0x111521 : bonus.claimable ? 0x26203d : 0x1a1c2e,
+      borderColor: bonus.claimable
+        ? 0xffd166
+        : bonus.claimed
+          ? 0x2e3547
+          : 0xc99a49,
+      borderWidth: bonus.claimable ? 2 : 1.5,
+      radius: 10,
+      corners: true,
+      shadow: false,
+    });
+    const bonusTitle = this.add
+      .text(GAME_WIDTH / 2 - 336, rowY - 10, bonus.nama, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: bonus.claimed ? '#64748b' : '#ffd166',
+      })
+      .setOrigin(0, 0.5);
+    const bonusSub = this.add
+      .text(
+        GAME_WIDTH / 2 - 336,
+        rowY + 14,
+        `${completedCount}/${missions.length} misi selesai  •  ${formatReward(bonus.rewards)}`,
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: bonus.claimed ? '#475569' : '#e9d5ff',
+        },
+      )
+      .setOrigin(0, 0.5);
+
+    container.add([bonusBox, bonusTitle, bonusSub]);
+
+    createRpgButton(
+      this,
+      GAME_WIDTH / 2 + 275,
+      rowY + 6,
+      124,
+      38,
+      bonus.claimed ? 'Diklaim' : bonus.claimable ? 'Klaim Bonus' : 'Terkunci',
+      {
+        variant: bonus.claimable ? 'gold' : 'neutral',
+        disabled: !bonus.claimable,
+        fontSize: '12px',
+        container,
+        onClick: () => {
+          const res = claimWeeklyBonus(this.saveData, this.gameData);
+          if (!res.ok) {
+            this.showToast(res.reason);
+            return;
+          }
+          this.saveData = saveProgress(res.save);
+          this.showToast('Bonus Misi Mingguan berhasil diklaim!');
+          this.openQuestsModal('weekly');
+        },
+      },
+    );
+  }
+
+  private renderDailyMilestoneBar(
+    container: Phaser.GameObjects.Container,
+    qState: NonNullable<SaveData['quests']>,
+    barY: number,
+  ): void {
+    const milestones = qState.dailyMilestones ?? [];
+    const totalDaily = Math.max(1, qState.dailyItems.length);
+    const completedCount = getCompletedDailyCount(qState);
+    const ratio = Math.min(1, completedCount / totalDaily);
+
+    const barLeft = GAME_WIDTH / 2 - 270;
+    const barW = 570;
+    const barH = 14;
+
+    // Left diamond badge showing completed daily quest count
+    const badgeX = barLeft - 42;
+    const badgeGfx = this.add.graphics();
+    badgeGfx.fillStyle(0x1e293b, 1);
+    badgeGfx.lineStyle(2, 0xc99a49, 1);
+    badgeGfx.beginPath();
+    badgeGfx.moveTo(badgeX, barY - 22);
+    badgeGfx.lineTo(badgeX + 22, barY);
+    badgeGfx.lineTo(badgeX, barY + 22);
+    badgeGfx.lineTo(badgeX - 22, barY);
+    badgeGfx.closePath();
+    badgeGfx.fillPath();
+    badgeGfx.strokePath();
+
+    const badgeIcon = this.add
+      .text(badgeX, barY - 1, '★', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '16px',
+        color: completedCount >= totalDaily ? '#ffd166' : '#38bdf8',
+      })
+      .setOrigin(0.5);
+
+    const badgeCount = this.add
+      .text(badgeX, barY + 29, `${completedCount}/${totalDaily}`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      })
+      .setOrigin(0.5);
+
+    // Horizontal milestone progress track
+    const barGfx = this.add.graphics();
+    barGfx.fillStyle(0x0b101b, 0.95);
+    barGfx.fillRoundedRect(barLeft, barY - barH / 2, barW, barH, 6);
+    barGfx.lineStyle(1.5, 0x3b4863, 0.9);
+    barGfx.strokeRoundedRect(barLeft, barY - barH / 2, barW, barH, 6);
+
+    if (ratio > 0) {
+      const fillW = Math.max(10, barW * ratio);
+      barGfx.fillStyle(0xd97706, 1);
+      barGfx.fillRoundedRect(barLeft + 1, barY - barH / 2 + 1, fillW - 2, barH - 2, 5);
+      barGfx.fillStyle(0xfbbf24, 0.85);
+      barGfx.fillRoundedRect(barLeft + 2, barY - barH / 2 + 2, Math.max(4, fillW - 4), 4, 3);
+    }
+
+    container.add([badgeGfx, badgeIcon, badgeCount, barGfx]);
+
+    milestones.forEach((m) => {
+      const nodeX = barLeft + (m.requiredCount / totalDaily) * barW;
+      const unlocked = completedCount >= m.requiredCount;
+      const claimable = unlocked && !m.claimed;
+
+      // Tick mark on bar
+      const tickGfx = this.add.graphics();
+      tickGfx.lineStyle(2, unlocked ? 0xfef3c7 : 0x64748b, 0.9);
+      tickGfx.lineBetween(nodeX, barY - barH / 2, nodeX, barY + barH / 2);
+      container.add(tickGfx);
+
+      // Threshold label below bar
+      const thresholdText = this.add
+        .text(nodeX, barY + 19, m.label, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: claimable ? 'bold' : 'normal',
+          color: m.claimed ? '#64748b' : claimable ? '#34d399' : '#cbd5e1',
+        })
+        .setOrigin(0.5);
+      container.add(thresholdText);
+
+      // Reward box above bar
+      const boxW = 94;
+      const boxH = 44;
+      const boxY = barY - 37;
+      const boxGfx = this.add.graphics();
+      const fill = m.claimed ? 0x131a29 : claimable ? 0x1b4332 : 0x1a2236;
+      const border = m.claimed ? 0x334155 : claimable ? 0x34d399 : 0x4b5c7d;
+      boxGfx.fillStyle(fill, 0.96);
+      boxGfx.fillRoundedRect(nodeX - boxW / 2, boxY - boxH / 2, boxW, boxH, 7);
+      boxGfx.lineStyle(claimable ? 2 : 1.5, border, 1);
+      boxGfx.strokeRoundedRect(nodeX - boxW / 2, boxY - boxH / 2, boxW, boxH, 7);
+
+      // Downward pointer arrow to bar
+      boxGfx.fillStyle(border, 1);
+      boxGfx.fillTriangle(
+        nodeX - 5,
+        boxY + boxH / 2,
+        nodeX + 5,
+        boxY + boxH / 2,
+        nodeX,
+        barY - barH / 2 - 2,
+      );
+
+      const rewardLine = this.add
+        .text(nodeX, boxY - 7, `💎 ${m.rewardGem}  +${m.rewardTicket} Tkt`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: m.claimed ? '#64748b' : '#fef3c7',
+        })
+        .setOrigin(0.5);
+
+      const statusLine = this.add
+        .text(
+          nodeX,
+          boxY + 10,
+          m.claimed ? '✓ Claimed' : claimable ? 'Tap to Claim!' : `+${m.rewardGold.toLocaleString('en-US')} G`,
+          {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '10px',
+            fontStyle: claimable ? 'bold' : 'normal',
+            color: m.claimed ? '#38bdf8' : claimable ? '#34d399' : '#94a3b8',
+          },
+        )
+        .setOrigin(0.5);
+
+      const hitZone = this.add
+        .rectangle(nodeX, boxY, boxW, boxH, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+
+      hitZone.on('pointerdown', () => {
+        if (m.claimed) {
+          this.showToast(`${m.label} milestone already claimed.`);
+          return;
+        }
+        if (!claimable) {
+          this.showToast(
+            `${m.label} Reward: +${m.rewardGold.toLocaleString('en-US')} Gold, +${m.rewardGem} Gem, +${m.rewardTicket} Ticket (${completedCount}/${m.requiredCount})`,
+          );
+          return;
+        }
+        const res = claimDailyMilestone(this.saveData, m.id);
+        if (!res.ok) {
+          this.showToast(res.reason);
+          return;
+        }
+        this.saveData = saveProgress(res.save);
+        this.showToast(
+          `Milestone Claimed! +${res.gold.toLocaleString('en-US')} Gold, +${res.gem} Gem, +${res.ticket} Ticket!`,
+        );
+        this.openQuestsModal('daily');
+      });
+
+      container.add([boxGfx, rewardLine, statusLine, hitZone]);
+    });
   }
 
   private showToast(message: string): void {

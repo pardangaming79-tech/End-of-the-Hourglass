@@ -1,0 +1,78 @@
+{
+  "eventId": "eclipse-01",
+  "daily": [
+    {
+      "id": "daily_tower_3",
+      "nama": "Menang 3 battle di Menara",
+      "actionType": "towerWin",
+      "target": 3,
+      "rewards": { "tokens": 15 }
+    },
+    {
+      "id": "daily_summon_5",
+      "nama": "Summon 5x di pool mana pun",
+      "actionType": "summon",
+      "target": 5,
+      "rewards": { "tokens": 15 }
+    },
+    {
+      "id": "daily_upgrade_3",
+      "nama": "Upgrade hero 3x",
+      "actionType": "heroUpgrade",
+      "target": 3,
+      "rewards": { "tokens": 15 }
+    },
+    {
+      "id": "daily_campaign_3",
+      "nama": "Menang 3 battle di Campaign",
+      "actionType": "campaignWin",
+      "target": 3,
+      "rewards": { "tokens": 15 }
+    }
+  ],
+  "eventWide": [
+    {
+      "id": "event_tower_30",
+      "nama": "Menang 30 battle di Menara",
+      "actionType": "towerWin",
+      "target": 30,
+      "rewards": { "tokens": 60 }
+    },
+    {
+      "id": "event_tower_100",
+      "nama": "Menang 100 battle di Menara",
+      "actionType": "towerWin",
+      "target": 100,
+      "rewards": { "tokens": 150, "gem": 100 }
+    },
+    {
+      "id": "event_summon_30",
+      "nama": "Summon 30x di pool mana pun",
+      "actionType": "summon",
+      "target": 30,
+      "rewards": { "tokens": 100, "gachaTicket": 2 }
+    },
+    {
+      "id": "event_summon_legend_10",
+      "nama": "Summon 10x di Pool Legenda",
+      "actionType": "summon",
+      "poolFilter": "legend",
+      "target": 10,
+      "rewards": { "tokens": 50, "legendTicket": 1 }
+    },
+    {
+      "id": "event_upgrade_20",
+      "nama": "Upgrade hero 20x",
+      "actionType": "heroUpgrade",
+      "target": 20,
+      "rewards": { "tokens": 60 }
+    },
+    {
+      "id": "event_campaign_30",
+      "nama": "Menang 30 battle di Campaign",
+      "actionType": "campaignWin",
+      "target": 30,
+      "rewards": { "tokens": 60 }
+    }
+  ]
+}

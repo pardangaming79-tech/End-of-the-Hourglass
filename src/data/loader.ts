@@ -1,8 +1,14 @@
 import afkConfigJson from './afkConfig.json';
 import battleRulesJson from './battleRules.json';
+import chapterRewardsJson from './chapterRewards.json';
 import combosJson from './combos.json';
 import dropConfigJson from './dropConfig.json';
 import elementsJson from './elements.json';
+import eventsJson from './events.json';
+import eventLoginJson from './eventLogin.json';
+import eventMissionsJson from './eventMissions.json';
+import eventShopJson from './eventShop.json';
+import eventTowerJson from './eventTower.json';
 import gachaConfigJson from './gachaConfig.json';
 import heroesJson from './heroes.json';
 import powerConfigJson from './powerConfig.json';
@@ -10,13 +16,22 @@ import rarityJson from './rarity.json';
 import rolesJson from './roles.json';
 import shopConfigJson from './shopConfig.json';
 import stagesJson from './stages.json';
+import weeklyMissionsJson from './weeklyMissions.json';
 import type {
   AfkConfigData,
   BattleRulesData,
+  ChapterRewardsConfigData,
   CombosData,
   DropConfigData,
   ElementId,
   ElementsData,
+  EventLoginConfigData,
+  EventMissionActionType,
+  EventMissionsConfigData,
+  EventShopConfigData,
+  EventTabId,
+  EventTowerConfigData,
+  EventsData,
   GachaConfigData,
   GameDataBundle,
   HeroesData,
@@ -27,6 +42,7 @@ import type {
   RolesData,
   ShopConfigData,
   StagesData,
+  WeeklyMissionsConfigData,
 } from './types';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -273,6 +289,241 @@ function validateAfkConfig(data: AfkConfigData): void {
   assert(data.maxQuickBattlePerDay > 0, 'afkConfig.maxQuickBattlePerDay must be > 0');
 }
 
+const VALID_EVENT_TABS = new Set<EventTabId>(['stage', 'toko', 'misi', 'login']);
+
+function validateEvents(data: EventsData, elementIds: Set<ElementId>): void {
+  assert(
+    Array.isArray(data.events) && data.events.length > 0,
+    'events.json must contain at least 1 event',
+  );
+  const seenIds = new Set<string>();
+  for (const ev of data.events) {
+    assert(typeof ev.id === 'string' && ev.id.length > 0, 'Event id must be non-empty');
+    assert(!seenIds.has(ev.id), `Duplicate event id "${ev.id}"`);
+    seenIds.add(ev.id);
+
+    assert(typeof ev.nama === 'string' && ev.nama.length > 0, `Event "${ev.id}" nama required`);
+    assert(
+      typeof ev.deskripsi === 'string' && ev.deskripsi.length > 0,
+      `Event "${ev.id}" deskripsi required`,
+    );
+
+    const startMs = Date.parse(ev.startDate);
+    const endMs = Date.parse(ev.endDate);
+    assert(!Number.isNaN(startMs), `Event "${ev.id}" has invalid startDate "${ev.startDate}"`);
+    assert(!Number.isNaN(endMs), `Event "${ev.id}" has invalid endDate "${ev.endDate}"`);
+    assert(endMs > startMs, `Event "${ev.id}" endDate must be after startDate`);
+
+    assert(
+      Array.isArray(ev.tema) && ev.tema.length > 0,
+      `Event "${ev.id}" must have at least one tema element`,
+    );
+    for (const el of ev.tema) {
+      assert(elementIds.has(el), `Event "${ev.id}" references unknown element "${el}"`);
+    }
+
+    assert(
+      Array.isArray(ev.tabs) && ev.tabs.length > 0,
+      `Event "${ev.id}" must have at least one tab`,
+    );
+    for (const tab of ev.tabs) {
+      assert(VALID_EVENT_TABS.has(tab), `Event "${ev.id}" has invalid tab "${tab}"`);
+    }
+  }
+}
+
+function validateEventTower(
+  data: EventTowerConfigData,
+  eventsData: EventsData,
+  heroIds: Set<string>,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventTower.eventId "${data.eventId}" not found in events.json`,
+  );
+  assert(data.totalFloors >= 1, 'eventTower.totalFloors must be >= 1');
+  assert(data.basePower > 0, 'eventTower.basePower must be > 0');
+  assert(data.bossEvery >= 1, 'eventTower.bossEvery must be >= 1');
+  assert(
+    data.enemyTemplates.lightDark.length > 0,
+    'eventTower.enemyTemplates.lightDark must not be empty',
+  );
+  assert(
+    data.enemyTemplates.bossIds.length > 0,
+    'eventTower.enemyTemplates.bossIds must not be empty',
+  );
+  for (const id of [
+    ...data.enemyTemplates.lightDark,
+    ...data.enemyTemplates.accent,
+    ...data.enemyTemplates.bossIds,
+  ]) {
+    assert(heroIds.has(id), `eventTower references unknown hero "${id}"`);
+  }
+  assert(data.rewards.normalFloorToken > 0, 'normalFloorToken must be > 0');
+  assert(data.rewards.bossFloorToken > 0, 'bossFloorToken must be > 0');
+  assert(data.rewards.milestoneEvery > 0, 'milestoneEvery must be > 0');
+  assert(data.rewards.milestoneLegendTickets >= 0, 'milestoneLegendTickets must be >= 0');
+  assert(data.rewards.milestoneGem >= 0, 'milestoneGem must be >= 0');
+}
+
+function validateEventShop(
+  data: EventShopConfigData,
+  eventsData: EventsData,
+  heroIds: Set<string>,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventShop.eventId "${data.eventId}" not found in events.json`,
+  );
+  assert(
+    typeof data.shopGraceDays === 'number' && data.shopGraceDays >= 0,
+    'eventShop.shopGraceDays must be >= 0',
+  );
+  assert(
+    Array.isArray(data.items) && data.items.length > 0,
+    'eventShop.items must not be empty',
+  );
+  const seenIds = new Set<string>();
+  for (const item of data.items) {
+    assert(typeof item.id === 'string' && item.id.length > 0, 'eventShop item id required');
+    assert(!seenIds.has(item.id), `Duplicate eventShop item id "${item.id}"`);
+    seenIds.add(item.id);
+    assert(item.amount > 0, `eventShop "${item.id}" amount must be > 0`);
+    assert(item.price > 0, `eventShop "${item.id}" price must be > 0`);
+    assert(item.maxPurchases > 0, `eventShop "${item.id}" maxPurchases must be > 0`);
+    if (item.rewardType === 'fragment') {
+      assert(
+        typeof item.heroId === 'string' && heroIds.has(item.heroId),
+        `eventShop "${item.id}" references unknown heroId "${String(item.heroId)}"`,
+      );
+    }
+  }
+}
+
+const VALID_MISSION_ACTIONS = new Set<EventMissionActionType>([
+  'towerWin',
+  'campaignWin',
+  'summon',
+  'heroUpgrade',
+  'afkClaim',
+]);
+
+function validateEventMissions(
+  data: EventMissionsConfigData,
+  eventsData: EventsData,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventMissions.eventId "${data.eventId}" not found in events.json`,
+  );
+  const all = [...data.daily, ...data.eventWide];
+  assert(all.length > 0, 'eventMissions must not be empty');
+  const seenIds = new Set<string>();
+  for (const m of all) {
+    assert(typeof m.id === 'string' && m.id.length > 0, 'Mission id required');
+    assert(!seenIds.has(m.id), `Duplicate eventMission id "${m.id}"`);
+    seenIds.add(m.id);
+    assert(VALID_MISSION_ACTIONS.has(m.actionType), `Invalid actionType "${m.actionType}"`);
+    assert(m.target > 0, `Mission "${m.id}" target must be > 0`);
+    const totalReward =
+      (m.rewards.tokens ?? 0) +
+      (m.rewards.gem ?? 0) +
+      (m.rewards.gachaTicket ?? 0) +
+      (m.rewards.legendTicket ?? 0);
+    assert(totalReward > 0, `Mission "${m.id}" must have at least one positive reward`);
+  }
+}
+
+function validateEventLogin(
+  data: EventLoginConfigData,
+  eventsData: EventsData,
+  heroIds: Set<string>,
+): void {
+  assert(
+    eventsData.events.some((e) => e.id === data.eventId),
+    `eventLogin.eventId "${data.eventId}" not found in events.json`,
+  );
+  assert(
+    Array.isArray(data.days) && data.days.length === 7,
+    'eventLogin.days must have exactly 7 days',
+  );
+  data.days.forEach((d, idx) => {
+    assert(d.day === idx + 1, `eventLogin day at index ${idx} must be ${idx + 1}`);
+    const r = d.rewards;
+    const fragSum = (r.fragments ?? []).reduce((sum, f) => {
+      assert(heroIds.has(f.heroId), `eventLogin day ${d.day} unknown heroId "${f.heroId}"`);
+      assert(f.amount > 0, `eventLogin day ${d.day} fragment amount must be > 0`);
+      return sum + f.amount;
+    }, 0);
+    const total =
+      (r.tokens ?? 0) +
+      (r.gold ?? 0) +
+      (r.expMaterial ?? 0) +
+      (r.gem ?? 0) +
+      (r.gearMaterial ?? 0) +
+      (r.gachaTicket ?? 0) +
+      (r.legendTicket ?? 0) +
+      fragSum;
+    assert(total > 0, `eventLogin day ${d.day} must have at least one positive reward`);
+  });
+}
+
+function validateChapterRewards(
+  data: ChapterRewardsConfigData,
+  stagesData: StagesData,
+): void {
+  assert(
+    Array.isArray(data.chapters) && data.chapters.length > 0,
+    'chapterRewards.chapters must not be empty',
+  );
+  const stageIds = new Set(
+    stagesData.chapters.flatMap((c) => c.stages.map((s) => s.id)),
+  );
+  const seenChapters = new Set<number>();
+  for (const ch of data.chapters) {
+    assert(
+      !seenChapters.has(ch.chapter),
+      `Duplicate chapterRewards chapter ${ch.chapter}`,
+    );
+    seenChapters.add(ch.chapter);
+    assert(
+      stageIds.has(ch.requiredBossStageId),
+      `chapterRewards chapter ${ch.chapter} unknown stage "${ch.requiredBossStageId}"`,
+    );
+    assert(
+      ch.rewards.legendTicket >= 0 && ch.rewards.gem >= 0,
+      `chapterRewards chapter ${ch.chapter} rewards must be >= 0`,
+    );
+  }
+}
+
+function validateWeeklyMissions(data: WeeklyMissionsConfigData): void {
+  assert(
+    data.resetDayOfWeek >= 0 && data.resetDayOfWeek <= 6,
+    'weeklyMissions.resetDayOfWeek must be 0..6',
+  );
+  assert(
+    data.resetHour >= 0 && data.resetHour <= 23,
+    'weeklyMissions.resetHour must be 0..23',
+  );
+  assert(
+    Array.isArray(data.missions) && data.missions.length > 0,
+    'weeklyMissions.missions must not be empty',
+  );
+  const seenIds = new Set<string>();
+  for (const m of data.missions) {
+    assert(!seenIds.has(m.id), `Duplicate weeklyMission id "${m.id}"`);
+    seenIds.add(m.id);
+    assert(VALID_MISSION_ACTIONS.has(m.actionType), `Invalid actionType "${m.actionType}"`);
+    assert(m.target > 0, `weeklyMission "${m.id}" target must be > 0`);
+  }
+  assert(
+    typeof data.completionBonus.id === 'string' &&
+      data.completionBonus.id.length > 0,
+    'weeklyMissions.completionBonus.id required',
+  );
+}
+
 let cachedBundle: GameDataBundle | null = null;
 
 /**
@@ -296,6 +547,13 @@ export function loadGameData(): GameDataBundle {
   const shopConfig = shopConfigJson as ShopConfigData;
   const dropConfig = dropConfigJson as DropConfigData;
   const afkConfig = afkConfigJson as AfkConfigData;
+  const events = eventsJson as EventsData;
+  const eventTower = eventTowerJson as EventTowerConfigData;
+  const eventShop = eventShopJson as EventShopConfigData;
+  const eventMissions = eventMissionsJson as EventMissionsConfigData;
+  const eventLogin = eventLoginJson as EventLoginConfigData;
+  const chapterRewards = chapterRewardsJson as ChapterRewardsConfigData;
+  const weeklyMissions = weeklyMissionsJson as WeeklyMissionsConfigData;
 
   const elementIds = validateElements(elements);
   validateCombos(combos, elementIds);
@@ -309,6 +567,13 @@ export function loadGameData(): GameDataBundle {
   validateShopConfig(shopConfig);
   validateDropConfig(dropConfig);
   validateAfkConfig(afkConfig);
+  validateEvents(events, elementIds);
+  validateEventTower(eventTower, events, heroIds);
+  validateEventShop(eventShop, events, heroIds);
+  validateEventMissions(eventMissions, events);
+  validateEventLogin(eventLogin, events, heroIds);
+  validateChapterRewards(chapterRewards, stages);
+  validateWeeklyMissions(weeklyMissions);
 
   cachedBundle = {
     elements,
@@ -323,6 +588,13 @@ export function loadGameData(): GameDataBundle {
     shopConfig,
     dropConfig,
     afkConfig,
+    events,
+    eventTower,
+    eventShop,
+    eventMissions,
+    eventLogin,
+    chapterRewards,
+    weeklyMissions,
   };
   return cachedBundle;
 }

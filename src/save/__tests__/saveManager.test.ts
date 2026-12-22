@@ -106,6 +106,18 @@ describe('Save System — Export/Import & Checksum Validation', () => {
     const migrated = migrateSaveData(legacyV2);
     expect(migrated.currencies.legendTicket).toBe(0);
     expect(migrated.gachaPity?.legendPoolPullsSinceLegend).toBe(0);
+    expect(migrated.seenEventIds).toEqual([]);
+    expect(migrated.eventTokens).toEqual({});
+    expect(migrated.eventTowers).toEqual({});
+    expect(migrated.eventShopPurchases).toEqual({});
+    expect(migrated.eventMissions).toEqual({});
+    expect(migrated.eventLogins).toEqual({});
+    expect(migrated.claimedChapterRewards).toEqual([]);
+    expect(migrated.weeklyMissions).toEqual({
+      lastResetWeekKey: '',
+      missions: {},
+      bonusClaimed: false,
+    });
 
     // Also test importing an old Save Code whose payload lacks legendTicket
     const json = JSON.stringify(legacyV2);

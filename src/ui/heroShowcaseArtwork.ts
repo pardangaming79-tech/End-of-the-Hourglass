@@ -403,8 +403,13 @@ export function createHeroCardPortrait(
   ped.strokeEllipse(cx, cy + 40, 88, 20);
   container.add(ped);
 
-  const artKey = def.artworkUrl ? `hero-art-${def.id}` : null;
-  if (artKey && scene.textures.exists(artKey)) {
+  const artKey =
+    def.artworkUrl && scene.textures.exists(`hero-art-${def.id}`)
+      ? `hero-art-${def.id}`
+      : scene.textures.exists(`hero-${def.id}`)
+        ? `hero-${def.id}`
+        : null;
+  if (artKey) {
     const img = scene.add.image(cx, cy, artKey).setOrigin(0.5);
     const maxH = 88;
     if (img.height > maxH) {
@@ -512,20 +517,92 @@ export function createHeroStageSlot(
   pedGfx.strokeEllipse(centerX, floorY - 2, 152, 28);
   root.add(pedGfx);
 
-  // 4. Drop-in Hero Artwork Container (`hero.artworkUrl` fallback)
-  const artworkContainer = scene.add.container(centerX, floorY - 148);
-  root.add(artworkContainer);
+  // 4. Drop-in Hero Artwork Container (`hero.artworkUrl` / animated sprite fallback)
+  const idleAnimKey = `hero-${def.id}-idle`;
+  const hasAnimSprite = scene.anims.exists(idleAnimKey);
+  const artKey =
+    def.artworkUrl && scene.textures.exists(`hero-art-${def.id}`)
+      ? `hero-art-${def.id}`
+      : scene.textures.exists(`hero-${def.id}`)
+        ? `hero-${def.id}`
+        : null;
 
-  const artKey = def.artworkUrl ? `hero-art-${def.id}` : null;
-  if (artKey && scene.textures.exists(artKey)) {
-    const img = scene.add.image(0, 0, artKey).setOrigin(0.5);
-    const maxH = 290;
-    if (img.height > maxH) {
-      const scale = maxH / img.height;
-      img.setScale(scale);
+  if (hasAnimSprite || artKey) {
+    const artworkContainer = scene.add.container(centerX, floorY + 8);
+    root.add(artworkContainer);
+
+    // Ground contact shadow on pedestal
+    const contactShadow = scene.add.ellipse(0, -2, 130, 24, 0x04070f, 0.52);
+    artworkContainer.add(contactShadow);
+
+    const maxH = 240;
+    let visual: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
+    if (hasAnimSprite) {
+      const sprite = scene.add.sprite(0, 0, idleAnimKey).setOrigin(0.5, 0.94);
+      sprite.play(idleAnimKey);
+      visual = sprite;
+    } else {
+      visual = scene.add.image(0, 0, artKey!).setOrigin(0.5, 0.94);
     }
-    artworkContainer.add(img);
+
+    const baseScale = visual.height > 0 ? Math.min(1.15, maxH / visual.height) : 1;
+    visual.setScale(baseScale);
+    artworkContainer.add(visual);
+
+    // Smooth lifelike breathing & subtle weight shift
+    const startBreathing = (): void => {
+      if (!visual.scene) return;
+      scene.tweens.killTweensOf(visual);
+      visual.setScale(baseScale).setAngle(0);
+      scene.tweens.add({
+        targets: visual,
+        scaleX: baseScale * 0.988,
+        scaleY: baseScale * 1.028,
+        angle: 1.1,
+        duration: 1350,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    };
+    startBreathing();
+
+    // Interactive tap on pedestal hero to preview attack/ultimate or battle flex
+    let nextPreview: 'attack' | 'ultimate' = 'attack';
+    visual.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+      if (hasAnimSprite && visual instanceof Phaser.GameObjects.Sprite) {
+        const previewKey = `hero-${def.id}-${nextPreview}`;
+        nextPreview = nextPreview === 'attack' ? 'ultimate' : 'attack';
+        if (scene.anims.exists(previewKey)) {
+          scene.tweens.killTweensOf(visual);
+          visual.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
+          visual.play(previewKey);
+          const animScale = visual.frame.height > 0 ? Math.min(1.15, maxH / visual.frame.height) : baseScale;
+          visual.setScale(animScale).setAngle(0);
+          visual.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+            if (visual.scene) {
+              visual.play(idleAnimKey);
+              visual.setScale(baseScale);
+              startBreathing();
+            }
+          });
+          return;
+        }
+      }
+      scene.tweens.killTweensOf(visual);
+      scene.tweens.add({
+        targets: visual,
+        scaleX: baseScale * 1.06,
+        scaleY: baseScale * 0.95,
+        duration: 120,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+        onComplete: () => startBreathing(),
+      });
+    });
   } else {
+    const artworkContainer = scene.add.container(centerX, floorY - 148);
+    root.add(artworkContainer);
     // Stylized Dark-Fantasy Hero Silhouette + Elemental Crest Emblem
     const sil = scene.add.graphics();
 
@@ -571,17 +648,17 @@ export function createHeroStageSlot(
     drawElementalCrest(sil, def.element, 0, -6, 14, pal.main);
 
     artworkContainer.add(sil);
-  }
 
-  // Subtle floating animation on the hero stage container
-  scene.tweens.add({
-    targets: artworkContainer,
-    y: artworkContainer.y - 8,
-    duration: 2100,
-    yoyo: true,
-    repeat: -1,
-    ease: 'Sine.easeInOut',
-  });
+    // Subtle floating animation on the silhouette fallback container
+    scene.tweens.add({
+      targets: artworkContainer,
+      y: artworkContainer.y - 8,
+      duration: 2100,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
 
   // 5. Ambient rising elemental particles
   for (let i = 0; i < 10; i++) {

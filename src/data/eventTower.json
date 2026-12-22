@@ -1,0 +1,27 @@
+{
+  "eventId": "eclipse-01",
+  "totalFloors": 250,
+  "basePower": 900,
+  "growth": {
+    "linearPerFloor": 0.08,
+    "steepFactor": 0.0006,
+    "steepExponent": 2.3
+  },
+  "bossEvery": 10,
+  "bossScaleMultiplier": 1.35,
+  "finalBossScaleMultiplier": 1.6,
+  "enemyTemplates": {
+    "lightDark": ["dawn_vanguard", "halo_support", "void_reaper", "dusk_deadeye"],
+    "accent": ["ignis_warden", "tide_vanguard", "thorn_reaper", "volt_reaper", "stone_warden"],
+    "bossIds": ["dawn_vanguard", "void_reaper"]
+  },
+  "rewards": {
+    "tokenId": "eclipse_token",
+    "tokenName": "Token Gerhana",
+    "normalFloorToken": 10,
+    "bossFloorToken": 30,
+    "milestoneEvery": 25,
+    "milestoneLegendTickets": 2,
+    "milestoneGem": 300
+  }
+}

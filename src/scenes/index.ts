@@ -1,6 +1,7 @@
 import { BattleScene } from './BattleScene';
 import { BootScene } from './BootScene';
 import { CampaignScene } from './CampaignScene';
+import { EventScene } from './EventScene';
 import { GachaScene } from './GachaScene';
 import { HeroListScene } from './HeroListScene';
 import { HeroScene } from './HeroScene';
@@ -16,6 +17,7 @@ export const SCENES = [
   HeroScene,
   GachaScene,
   ShopScene,
+  EventScene,
 ];
 
 export {
@@ -27,4 +29,5 @@ export {
   HeroScene,
   GachaScene,
   ShopScene,
+  EventScene,
 };

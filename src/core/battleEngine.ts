@@ -38,6 +38,7 @@ export interface BattleUnitState {
   slot: number;
   hp: number;
   maxHp: number;
+  shield: number;
   atk: number;
   def: number;
   speed: number;
@@ -58,6 +59,8 @@ export type BattleEvent =
       damage: number;
       relation: ElementRelation;
       isUltimate: boolean;
+      shieldGranted?: number;
+      defBoosted?: number;
     }
   | {
       type: 'heal';
@@ -149,6 +152,7 @@ export class BattleEngine {
       slot: input.slot,
       hp: maxHp,
       maxHp,
+      shield: 0,
       atk,
       def,
       speed,
@@ -344,14 +348,30 @@ export class BattleEngine {
     }
 
     const tempEvents: BattleEvent[] = [];
+    const isWarden = unit.role === 'warden';
+    let shieldGranted: number | undefined;
+    let defBoosted: number | undefined;
+
+    if (isWarden) {
+      defBoosted = Math.max(10, Math.round(unit.def * 0.3));
+      unit.def += defBoosted;
+      shieldGranted = Math.max(50, Math.round(unit.maxHp * 0.22));
+      unit.shield += shieldGranted;
+    }
+
     this.applyDamage(
       unit,
       target,
-      rules.ultimateDamageMultiplier,
+      isWarden ? Math.max(1.15, rules.ultimateDamageMultiplier * 0.7) : rules.ultimateDamageMultiplier,
       true,
       tempEvents,
     );
-    return tempEvents[0] ?? null;
+    const evt = tempEvents[0];
+    if (evt && evt.type === 'attack' && isWarden) {
+      evt.shieldGranted = shieldGranted;
+      evt.defBoosted = defBoosted;
+    }
+    return evt ?? null;
   }
 
   private applyDamage(
@@ -388,7 +408,10 @@ export class BattleEngine {
       comboDamageMult;
     const damage = Math.max(rules.minDamage, Math.round(rawDamage));
 
-    target.hp = Math.max(0, target.hp - damage);
+    const absorbed = Math.min(target.shield, damage);
+    target.shield -= absorbed;
+    const hpDamage = damage - absorbed;
+    target.hp = Math.max(0, target.hp - hpDamage);
     events.push({
       type: 'attack',
       attackerId: attacker.instanceId,

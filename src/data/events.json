@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "id": "eclipse-01",
+      "nama": "Gerhana di Ujung Waktu",
+      "deskripsi": "Cahaya dan kegelapan bertemu di ambang jam pasir terakhir. Kumpulkan relik gerhana sebelum waktu habis.",
+      "tema": ["cahaya", "dark"],
+      "bannerUrl": null,
+      "startDate": "2026-12-15T00:00:00+07:00",
+      "endDate": "2027-01-31T23:59:59+07:00",
+      "tabs": ["stage", "toko", "misi", "login"]
+    }
+  ]
+}

@@ -65,6 +65,65 @@ export interface AfkChestSave {
   quickBattleCount: number;
 }
 
+export interface WeeklyMissionsSave {
+  lastResetWeekKey: string;
+  missions: Record<string, EventMissionEntrySave>;
+  bonusClaimed: boolean;
+}
+
+export interface EventLoginProgressSave {
+  claimedCount: number;
+  lastClaimDate: string | null;
+}
+
+export interface EventMissionEntrySave {
+  progress: number;
+  claimed: boolean;
+}
+
+export interface EventMissionsSave {
+  lastDailyResetDate: string;
+  daily: Record<string, EventMissionEntrySave>;
+  eventWide: Record<string, EventMissionEntrySave>;
+}
+
+export interface EventTowerProgressSave {
+  highestClearedFloor: number;
+  claimedMilestones: number[];
+}
+
+export interface QuestItemSave {
+  id: string;
+  type: 'battle_win' | 'gacha_pull' | 'hero_upgrade' | 'afk_claim' | 'shop_buy' | 'login_day';
+  title: string;
+  progress: number;
+  target: number;
+  rewardGold: number;
+  rewardGem: number;
+  rewardTicket: number;
+  claimed: boolean;
+}
+
+export interface DailyMilestoneSave {
+  id: string;
+  requiredCount: number;
+  label: string;
+  rewardGold: number;
+  rewardGem: number;
+  rewardTicket: number;
+  claimed: boolean;
+}
+
+export interface QuestStateSave {
+  dailyDateKey: string;
+  dailyStreakDay: number;
+  dailyItems: QuestItemSave[];
+  dailyMilestones?: DailyMilestoneSave[];
+  weeklyKey: string;
+  lastLoginTrackedDate: string;
+  weeklyItems: QuestItemSave[];
+}
+
 export interface SaveData {
   version: number;
   playerLevel: number;
@@ -78,6 +137,15 @@ export interface SaveData {
   gears?: GearInventorySave[];
   afkChest?: AfkChestSave;
   favoriteHeroIds?: string[];
+  seenEventIds?: string[];
+  eventTokens?: Record<string, number>;
+  eventTowers?: Record<string, EventTowerProgressSave>;
+  eventShopPurchases?: Record<string, Record<string, number>>;
+  eventMissions?: Record<string, EventMissionsSave>;
+  eventLogins?: Record<string, EventLoginProgressSave>;
+  claimedChapterRewards?: number[];
+  weeklyMissions?: WeeklyMissionsSave;
+  quests?: QuestStateSave;
   lastOnlineAt: number;
   updatedAt: number;
 }
@@ -116,6 +184,18 @@ export function createDefaultSave(now: number = Date.now()): SaveData {
       pullsSinceEpic: 0,
       pullsSinceLegend: 0,
       legendPoolPullsSinceLegend: 0,
+    },
+    seenEventIds: [],
+    eventTokens: {},
+    eventTowers: {},
+    eventShopPurchases: {},
+    eventMissions: {},
+    eventLogins: {},
+    claimedChapterRewards: [],
+    weeklyMissions: {
+      lastResetWeekKey: '',
+      missions: {},
+      bonusClaimed: false,
     },
     lastOnlineAt: now,
     updatedAt: now,
@@ -185,6 +265,58 @@ export function migrateSaveData(raw: unknown): SaveData {
         pullsSinceEpic: 0,
         pullsSinceLegend: 0,
         legendPoolPullsSinceLegend: 0,
+      },
+    };
+  }
+  if (normalized.seenEventIds === undefined) {
+    normalized = {
+      ...normalized,
+      seenEventIds: [],
+    };
+  }
+  if (normalized.eventTokens === undefined) {
+    normalized = {
+      ...normalized,
+      eventTokens: {},
+    };
+  }
+  if (normalized.eventTowers === undefined) {
+    normalized = {
+      ...normalized,
+      eventTowers: {},
+    };
+  }
+  if (normalized.eventShopPurchases === undefined) {
+    normalized = {
+      ...normalized,
+      eventShopPurchases: {},
+    };
+  }
+  if (normalized.eventMissions === undefined) {
+    normalized = {
+      ...normalized,
+      eventMissions: {},
+    };
+  }
+  if (normalized.eventLogins === undefined) {
+    normalized = {
+      ...normalized,
+      eventLogins: {},
+    };
+  }
+  if (normalized.claimedChapterRewards === undefined) {
+    normalized = {
+      ...normalized,
+      claimedChapterRewards: [],
+    };
+  }
+  if (normalized.weeklyMissions === undefined) {
+    normalized = {
+      ...normalized,
+      weeklyMissions: {
+        lastResetWeekKey: '',
+        missions: {},
+        bonusClaimed: false,
       },
     };
   }
@@ -286,6 +418,101 @@ export function validateSaveData(data: unknown): asserts data is SaveData {
     !clearedStageIds.every((id) => typeof id === 'string' && id.length > 0)
   ) {
     throw new Error('clearedStageIds tidak valid.');
+  }
+  if (
+    data.seenEventIds !== undefined &&
+    (!Array.isArray(data.seenEventIds) ||
+      !data.seenEventIds.every((id) => typeof id === 'string' && id.length > 0))
+  ) {
+    throw new Error('seenEventIds tidak valid.');
+  }
+  if (data.eventTokens !== undefined) {
+    if (!isPlainObject(data.eventTokens)) {
+      throw new Error('eventTokens tidak valid.');
+    }
+    for (const val of Object.values(data.eventTokens)) {
+      if (!isNonNegativeInt(val)) {
+        throw new Error('Nilai eventTokens harus >= 0.');
+      }
+    }
+  }
+  if (data.eventTowers !== undefined) {
+    if (!isPlainObject(data.eventTowers)) {
+      throw new Error('eventTowers tidak valid.');
+    }
+    for (const entry of Object.values(data.eventTowers)) {
+      if (
+        !isPlainObject(entry) ||
+        !isNonNegativeInt(entry.highestClearedFloor) ||
+        !Array.isArray(entry.claimedMilestones) ||
+        !entry.claimedMilestones.every((m) => isPositiveInt(m))
+      ) {
+        throw new Error('Entri progres menara event tidak valid.');
+      }
+    }
+  }
+  if (data.eventShopPurchases !== undefined) {
+    if (!isPlainObject(data.eventShopPurchases)) {
+      throw new Error('eventShopPurchases tidak valid.');
+    }
+    for (const eventEntry of Object.values(data.eventShopPurchases)) {
+      if (!isPlainObject(eventEntry)) {
+        throw new Error('Entri eventShopPurchases tidak valid.');
+      }
+      for (const count of Object.values(eventEntry)) {
+        if (!isNonNegativeInt(count)) {
+          throw new Error('Jumlah pembelian toko event harus >= 0.');
+        }
+      }
+    }
+  }
+  if (data.eventMissions !== undefined) {
+    if (!isPlainObject(data.eventMissions)) {
+      throw new Error('eventMissions tidak valid.');
+    }
+    for (const evMission of Object.values(data.eventMissions)) {
+      if (
+        !isPlainObject(evMission) ||
+        typeof evMission.lastDailyResetDate !== 'string' ||
+        !isPlainObject(evMission.daily) ||
+        !isPlainObject(evMission.eventWide)
+      ) {
+        throw new Error('Entri eventMissions tidak valid.');
+      }
+    }
+  }
+  if (data.eventLogins !== undefined) {
+    if (!isPlainObject(data.eventLogins)) {
+      throw new Error('eventLogins tidak valid.');
+    }
+    for (const entry of Object.values(data.eventLogins)) {
+      if (
+        !isPlainObject(entry) ||
+        !isNonNegativeInt(entry.claimedCount) ||
+        (entry.lastClaimDate !== null && typeof entry.lastClaimDate !== 'string')
+      ) {
+        throw new Error('Entri eventLogins tidak valid.');
+      }
+    }
+  }
+  if (data.claimedChapterRewards !== undefined) {
+    if (
+      !Array.isArray(data.claimedChapterRewards) ||
+      !data.claimedChapterRewards.every((c) => isPositiveInt(c))
+    ) {
+      throw new Error('claimedChapterRewards tidak valid.');
+    }
+  }
+  if (data.weeklyMissions !== undefined) {
+    const wm = data.weeklyMissions;
+    if (
+      !isPlainObject(wm) ||
+      typeof wm.lastResetWeekKey !== 'string' ||
+      !isPlainObject(wm.missions) ||
+      typeof wm.bonusClaimed !== 'boolean'
+    ) {
+      throw new Error('weeklyMissions tidak valid.');
+    }
   }
 }
 

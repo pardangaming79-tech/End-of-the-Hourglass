@@ -1,0 +1,72 @@
+{
+  "eventId": "eclipse-01",
+  "shopGraceDays": 3,
+  "items": [
+    {
+      "id": "legend_ticket_1",
+      "nama": "Tiket Legenda",
+      "rewardType": "legendTicket",
+      "amount": 1,
+      "price": 100,
+      "maxPurchases": 10
+    },
+    {
+      "id": "frag_aurelia_10",
+      "nama": "Fragmen Aurelia",
+      "rewardType": "fragment",
+      "heroId": "dawn_vanguard",
+      "amount": 10,
+      "price": 60,
+      "maxPurchases": 10
+    },
+    {
+      "id": "frag_nyx_10",
+      "nama": "Fragmen Nyx",
+      "rewardType": "fragment",
+      "heroId": "void_reaper",
+      "amount": 10,
+      "price": 60,
+      "maxPurchases": 10
+    },
+    {
+      "id": "exp_large_5",
+      "nama": "EXP Material Besar",
+      "rewardType": "expMaterial",
+      "amount": 5,
+      "price": 30,
+      "maxPurchases": 20
+    },
+    {
+      "id": "gear_mat_5",
+      "nama": "Material Gear",
+      "rewardType": "gearMaterial",
+      "amount": 5,
+      "price": 30,
+      "maxPurchases": 20
+    },
+    {
+      "id": "gem_100",
+      "nama": "Gem",
+      "rewardType": "gem",
+      "amount": 100,
+      "price": 50,
+      "maxPurchases": 10
+    },
+    {
+      "id": "gold_5000",
+      "nama": "Gold",
+      "rewardType": "gold",
+      "amount": 5000,
+      "price": 20,
+      "maxPurchases": 20
+    },
+    {
+      "id": "ticket_1",
+      "nama": "Tiket Biasa",
+      "rewardType": "gachaTicket",
+      "amount": 1,
+      "price": 25,
+      "maxPurchases": 10
+    }
+  ]
+}

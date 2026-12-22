@@ -190,16 +190,23 @@ export function showGachaRevealOverlay(
       const elColor = Phaser.Display.Color.HexStringToColor(
         elDef?.color ?? '#8899aa',
       ).color;
-      avatarDisplay = [
-        drawRpgPanel(scene, 0, -34, 54, 54, {
-          fill: elColor,
-          shadeColor: 0x000000,
-          borderColor: 0xe2e8f0,
-          borderWidth: 2,
-          radius: 10,
-          shadow: false,
-        }),
-      ];
+      const heroKey = `hero-${item.hero.id}`;
+      if (scene.textures.exists(heroKey)) {
+        const img = scene.add.image(0, -34, heroKey);
+        img.setScale(68 / img.frame.height);
+        avatarDisplay = [img];
+      } else {
+        avatarDisplay = [
+          drawRpgPanel(scene, 0, -34, 54, 54, {
+            fill: elColor,
+            shadeColor: 0x000000,
+            borderColor: 0xe2e8f0,
+            borderWidth: 2,
+            radius: 10,
+            shadow: false,
+          }),
+        ];
+      }
       cardTitle = item.hero.nama;
       cardSub = `${(rarityDef?.nama ?? item.rarity).toUpperCase()} • ${item.hero.role}`;
       cardStatus = item.isDuplicate
@@ -247,7 +254,6 @@ export function showGachaRevealOverlay(
         : `+${reward.amount.toLocaleString('en-US')}`;
       statusColor = '#ffd166';
     }
-
     const nameTxt = scene.add
       .text(0, 12, cardTitle, {
         fontFamily: 'system-ui, sans-serif',
